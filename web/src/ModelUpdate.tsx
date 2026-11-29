@@ -23,11 +23,12 @@ function Change({ label, from, to, show }: { label: string; from: number; to: nu
 }
 
 /** Tells a returning visitor that this time frame's model changed since their last visit, and how. */
-export default function ModelUpdate({ interval, model }: { interval: string; model: Model }) {
+export default function ModelUpdate({ model }: { model: Model }) {
+  const interval = model.interval;
   const [update, setUpdate] = useState<{ interval: string; before: Seen } | null>(null);
 
   useEffect(() => {
-    const key = `bob:model:${interval}`;
+    const key = `bob:seen-model:${interval}`;
     try {
       const seen: Seen | null = JSON.parse(localStorage.getItem(key) ?? "null");
       if (seen && seen.trained_through !== model.trained_through) setUpdate({ interval, before: seen });

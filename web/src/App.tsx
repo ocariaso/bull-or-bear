@@ -143,7 +143,7 @@ export default function App() {
         )}
         {state.status === "error" && <section className="panel full error">{state.message} Retrying in a minute.</section>}
         {state.status === "ready" && <Ready state={state} interval={timeFrame} onTick={setTick} />}
-        {state.status === "ready" && <ModelUpdate interval={timeFrame} model={state.model} />}
+        {state.status === "ready" && <ModelUpdate model={state.model} />}
       </div>
 
       <footer>
