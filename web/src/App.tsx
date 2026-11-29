@@ -216,7 +216,6 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
             <span className={`chip ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "★ Strong signal" : "Weak signal"}</span>
             <span className="mono muted">new call {countdown}</span>
           </div>
-          <p className="note">{high ? `Right about ${pct(t.confident_accuracy)} of the time.` : "About as reliable as a coin flip."}</p>
         </section>
 
         <section className="panel score">
@@ -286,7 +285,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
               <span>now</span>
             </p>
           </div>
-          <p className="note">Coin flip = 50%. Tested on 3 years of unseen data.</p>
+          <p className="note">Tested on 3 years of unseen data</p>
         </section>
       </div>
 
