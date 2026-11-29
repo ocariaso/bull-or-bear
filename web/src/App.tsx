@@ -24,6 +24,14 @@ type State =
 const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+const hour = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric" });
+
+/** Formats a candle's span like "4–5 PM", keeping AM/PM on both ends when it changes. */
+const span = (start: number, end: number) => {
+  const [a, b] = [hour(start), hour(end)];
+  const suffix = (s: string) => s.split(" ").slice(1).join(" ");
+  return suffix(a) && suffix(a) === suffix(b) ? `${a.split(" ")[0]}–${b}` : `${a}–${b}`;
+};
 
 async function load(interval: string): Promise<State> {
   const model: Model = await (await fetch(`${import.meta.env.BASE_URL}models/${interval}.json`)).json();
@@ -201,7 +209,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
             <table>
               <thead>
                 <tr>
-                  <th>Candle close</th>
+                  <th>Hour</th>
                   <th>Call</th>
                   <th>Move</th>
                   <th aria-label="Result" />
@@ -211,7 +219,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
                 {rows.map((s) => (
                   <tr key={s.openTime} className={s.high ? "" : "low-row"}>
                     <td>
-                      {day(s.openTime + INTERVAL_MS[interval])} {clock(s.openTime + INTERVAL_MS[interval])}
+                      {day(s.openTime)} {span(s.openTime, s.openTime + INTERVAL_MS[interval])}
                     </td>
                     <td className={s.up ? "bull-text" : "bear-text"}>
                       {s.up ? "Bull" : "Bear"} {pct(s.pct)}
