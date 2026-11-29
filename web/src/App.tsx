@@ -298,45 +298,6 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               </button>
             )}
           </div>
-          {whyOpen && reasons.length > 0 && (
-            <div className="why">
-              <p className="label">
-                {reasons.length} biggest reasons for the {selected !== null && `${day(callOpen)} `}
-                {span(callOpen, callOpen + step)} call
-              </p>
-              {selectedCall && (
-                <p className="picked">
-                  <span className={selectedCall.up ? "bull-text" : "bear-text"}>
-                    {selectedCall.up ? "BULL" : "BEAR"} {pct(selectedCall.pct)}
-                    {selectedCall.high ? " ★" : ""}
-                  </span>{" "}
-                  <span className={selectedCall.right ? "bull-text" : "bear-text"}>
-                    {selectedCall.right ? "✓ Right" : "✗ Wrong"} ({signed(selectedCall.move)})
-                  </span>
-                </p>
-              )}
-              <ul>
-                {reasons.map((r, k) => (
-                  <li
-                    key={r.key}
-                    className={k === focusIndex ? "on" : ""}
-                    onMouseEnter={() => setFocusIndex(k)}
-                    onClick={() => setFocusIndex(k)}
-                  >
-                    <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
-                  </li>
-                ))}
-              </ul>
-              <p className="fine muted">
-                {selected !== null && (
-                  <button className="back" onClick={() => setSelected(null)}>
-                    ← current call
-                  </button>
-                )}{" "}
-                The model's view, not advice. {action} a candle to see its call.
-              </p>
-            </div>
-          )}
         </section>
 
         <section className="panel score">
@@ -414,6 +375,48 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
         <h2>
           BTC/USDT · {interval} <small>prices from Binance · ▲▼ strong calls</small>
         </h2>
+        {whyOpen && reasons.length > 0 && (
+          <div className="why" role="dialog" aria-label="Reasons for the call">
+            <button className="why-close" aria-label="Close reasons" onClick={() => setWhyOpen(false)}>
+              ×
+            </button>
+            <p className="label">
+              {reasons.length} biggest reasons for the {selected !== null && `${day(callOpen)} `}
+              {span(callOpen, callOpen + step)} call
+            </p>
+            {selectedCall && (
+              <p className="picked">
+                <span className={selectedCall.up ? "bull-text" : "bear-text"}>
+                  {selectedCall.up ? "BULL" : "BEAR"} {pct(selectedCall.pct)}
+                  {selectedCall.high ? " ★" : ""}
+                </span>{" "}
+                <span className={selectedCall.right ? "bull-text" : "bear-text"}>
+                  {selectedCall.right ? "✓ Right" : "✗ Wrong"} ({signed(selectedCall.move)})
+                </span>
+              </p>
+            )}
+            <ul>
+              {reasons.map((r, k) => (
+                <li
+                  key={r.key}
+                  className={k === focusIndex ? "on" : ""}
+                  onMouseEnter={() => setFocusIndex(k)}
+                  onClick={() => setFocusIndex(k)}
+                >
+                  <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
+                </li>
+              ))}
+            </ul>
+            <p className="fine muted">
+              {selected !== null && (
+                <button className="back" onClick={() => setSelected(null)}>
+                  ← current call
+                </button>
+              )}{" "}
+              The model's view, not advice. {action} a candle to see its call.
+            </p>
+          </div>
+        )}
         <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} focus={focus} onTick={onTick} tip={tip} onSelect={select} />
       </section>
 
