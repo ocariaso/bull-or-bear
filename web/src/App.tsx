@@ -243,10 +243,14 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
       ],
     };
   };
+  const [whyOpen, setWhyOpen] = useState(false);
   const select = (openTime: number) => {
     if (openTime === currentOpen) setSelected(null);
     else if (byOpen.has(openTime)) setSelected(openTime);
+    else return;
+    setWhyOpen(true);
   };
+  const callOpen = selected ?? currentOpen;
   const focused = reasons[focusIndex] ?? reasons[0];
   const focus = useMemo<Focus | undefined>(
     () => (focused ? { from: candles[focused.from].openTime, to: candles[focused.to].openTime, label: focused.label } : undefined),
@@ -288,7 +292,51 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
           </div>
           <div className="meta">
             <span className={`chip ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "★ Strong signal" : "Weak signal"}</span>
+            {reasons.length > 0 && (
+              <button className={`why-toggle ${whyOpen ? "open" : ""}`} aria-expanded={whyOpen} onClick={() => setWhyOpen(!whyOpen)}>
+                Why? {whyOpen ? "▾" : "▸"}
+              </button>
+            )}
           </div>
+          {whyOpen && reasons.length > 0 && (
+            <div className="why">
+              <p className="label">
+                {reasons.length} biggest reasons for the {selected !== null && `${day(callOpen)} `}
+                {span(callOpen, callOpen + step)} call
+              </p>
+              {selectedCall && (
+                <p className="picked">
+                  <span className={selectedCall.up ? "bull-text" : "bear-text"}>
+                    {selectedCall.up ? "BULL" : "BEAR"} {pct(selectedCall.pct)}
+                    {selectedCall.high ? " ★" : ""}
+                  </span>{" "}
+                  <span className={selectedCall.right ? "bull-text" : "bear-text"}>
+                    {selectedCall.right ? "✓ Right" : "✗ Wrong"} ({signed(selectedCall.move)})
+                  </span>
+                </p>
+              )}
+              <ul>
+                {reasons.map((r, k) => (
+                  <li
+                    key={r.key}
+                    className={k === focusIndex ? "on" : ""}
+                    onMouseEnter={() => setFocusIndex(k)}
+                    onClick={() => setFocusIndex(k)}
+                  >
+                    <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
+                  </li>
+                ))}
+              </ul>
+              <p className="fine muted">
+                {selected !== null && (
+                  <button className="back" onClick={() => setSelected(null)}>
+                    ← current call
+                  </button>
+                )}{" "}
+                The model's view, not advice. {action} a candle to see its call.
+              </p>
+            </div>
+          )}
         </section>
 
         <section className="panel score">
@@ -366,42 +414,6 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
         <h2>
           BTC/USDT · {interval} <small>prices from Binance · ▲▼ strong calls</small>
         </h2>
-        {reasons.length > 0 && (
-          <div className="why">
-            <span className="label">
-              {selected === null ? "Why" : `Why the ${day(selected)} ${span(selected, selected + step)} call`}
-            </span>
-            {selectedCall && (
-              <span className="picked">
-                <span className={selectedCall.up ? "bull-text" : "bear-text"}>
-                  {selectedCall.up ? "BULL" : "BEAR"} {pct(selectedCall.pct)}
-                  {selectedCall.high ? " ★" : ""}
-                </span>{" "}
-                <span className={selectedCall.right ? "bull-text" : "bear-text"}>
-                  {selectedCall.right ? "✓ Right" : "✗ Wrong"} ({signed(selectedCall.move)})
-                </span>
-              </span>
-            )}
-            <ul>
-              {reasons.map((r, k) => (
-                <li
-                  key={r.key}
-                  className={k === focusIndex ? "on" : ""}
-                  onMouseEnter={() => setFocusIndex(k)}
-                  onClick={() => setFocusIndex(k)}
-                >
-                  <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
-                </li>
-              ))}
-            </ul>
-            {selected !== null && (
-              <button className="back" onClick={() => setSelected(null)}>
-                ← current call
-              </button>
-            )}
-            <span className="fine muted">the model's view, not advice</span>
-          </div>
-        )}
         <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} focus={focus} onTick={onTick} tip={tip} onSelect={select} />
       </section>
 

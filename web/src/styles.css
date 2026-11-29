@@ -715,25 +715,38 @@ h3 small {
   font-weight: 700;
 }
 
+.why-toggle {
+  padding: 2px 10px;
+  border: 1px solid var(--star);
+  border-radius: 999px;
+  background: none;
+  color: var(--star);
+  font: 700 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.why-toggle.open {
+  background: color-mix(in srgb, var(--star) 15%, transparent);
+}
+
 .why {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-bottom: 8px;
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
 .why ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 5px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .why li {
-  padding: 3px 9px;
+  padding: 4px 9px;
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 12px;
