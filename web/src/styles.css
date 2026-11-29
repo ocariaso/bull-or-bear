@@ -1,25 +1,36 @@
+/* Arena theme: dark by default, light when the system asks for it. */
 :root {
-  --bg: #f6f7f9;
-  --card: #ffffff;
-  --text: #16181d;
-  --muted: #6b7280;
-  --border: #e3e6eb;
-  --bull: #089981;
-  --bear: #e5484d;
-  color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #0a0c11;
+  --bg-glow: #1b2233;
+  --card: #12151e;
+  --tile: #0e1118;
+  --text: #e9ecf2;
+  --muted: #8b93a7;
+  --border: #232a3b;
+  --bull: #1fd1a5;
+  --bull-deep: #0f8f71;
+  --bear: #ff4d5e;
+  --bear-deep: #b3182a;
+  --star: #ffc53d;
+  color-scheme: dark;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --bg: #0f1115;
-    --card: #181b21;
-    --text: #e8eaed;
-    --muted: #8b93a1;
-    --border: #2a2f38;
-    --bull: #26a69a;
-    --bear: #ef5350;
-    color-scheme: dark;
+    --bg: #eef1f6;
+    --bg-glow: #ffffff;
+    --card: #ffffff;
+    --tile: #f4f6fa;
+    --text: #121620;
+    --muted: #5c6475;
+    --border: #dde2ea;
+    --bull: #0fae87;
+    --bull-deep: #0a7d61;
+    --bear: #e83a4d;
+    --bear-deep: #b3182a;
+    --star: #e0a100;
+    color-scheme: light;
   }
 }
 
@@ -29,8 +40,8 @@
 
 body {
   margin: 0;
-  background: var(--bg);
   color: var(--text);
+  background: radial-gradient(1200px 500px at 50% -10%, var(--bg-glow), var(--bg) 70%) fixed, var(--bg);
 }
 
 h1,
@@ -39,29 +50,34 @@ p {
   margin: 0;
 }
 
-h1 {
-  font-size: 24px;
-}
-
-h2 {
-  font-size: 15px;
-}
-
 .muted {
   color: var(--muted);
 }
 
-.small {
-  font-size: 13px;
+.note {
+  color: var(--muted);
+  font-size: 14px;
 }
 
-/* Page frame: one column on phones, a full-height dashboard on wide screens. */
+.bull-text {
+  color: var(--bull);
+}
+
+.bear-text {
+  color: var(--bear);
+}
+
+.star {
+  color: var(--star);
+}
+
+/* Page frame */
 main {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 16px 20px;
   display: grid;
-  gap: 12px;
+  gap: 14px;
 }
 
 .top {
@@ -72,21 +88,39 @@ main {
   gap: 12px;
 }
 
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+h1 {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 34px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.brand p {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .frames {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(64px, 1fr));
+  display: flex;
   gap: 6px;
-  flex: 1 1 280px;
-  max-width: 400px;
 }
 
 .frames button {
   font: inherit;
-  font-weight: 600;
-  padding: 6px 0;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 6px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
+  border-radius: 999px;
+  background: none;
   color: var(--text);
   cursor: pointer;
 }
@@ -101,22 +135,28 @@ main {
 }
 
 .frames small {
-  display: block;
-  font-weight: 400;
+  margin-left: 4px;
+  font-weight: 500;
   font-size: 10px;
 }
 
-.layout {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "prediction" "chart" "stats" "calls";
+footer {
+  text-align: center;
+  font-size: 12px;
 }
 
-.card {
+/* Grid: hero on top, then chart, scoreboard and calls. */
+.layout {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "chart" "score" "calls";
+}
+
+.panel {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 16px;
   min-width: 0;
 }
@@ -129,109 +169,297 @@ main {
   border-color: var(--bear);
 }
 
-footer {
-  font-size: 12px;
-  text-align: center;
-}
-
-/* Prediction */
-.prediction {
-  grid-area: prediction;
-  display: grid;
-  gap: 10px;
-  align-content: center;
-  text-align: center;
-}
-
-.call {
-  font-size: 44px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.call.bull,
-.bull-text {
-  color: var(--bull);
-}
-
-.call.bear,
-.bear-text {
-  color: var(--bear);
-}
-
-.prediction.low .call,
-.prediction.low .meter {
-  opacity: 0.55;
-}
-
-.badge {
-  justify-self: center;
-  font-size: 12px;
-  font-weight: 700;
+h2 {
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 20px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  padding: 4px 10px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+h2 small {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 
-.meter {
-  display: flex;
-  height: 30px;
-  border-radius: 8px;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
+/* Hero: bull vs bear */
+.hero {
+  grid-area: hero;
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 28px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bull) 12%, transparent),
+    color-mix(in srgb, var(--card) 60%, transparent) 35%,
+    color-mix(in srgb, var(--card) 60%, transparent) 65%,
+    color-mix(in srgb, var(--bear) 12%, transparent)
+  );
 }
 
-.meter span {
+.side {
+  display: flex;
+  justify-content: center;
+}
+
+.mascot-badge {
+  width: 100%;
+  max-width: 140px;
+  transition: transform 0.3s, opacity 0.3s, filter 0.3s;
+}
+
+.mascot-badge.bull .badge-bg {
+  fill: var(--bull);
+}
+
+.mascot-badge.bear .badge-bg {
+  fill: var(--bear);
+}
+
+.mascot-badge .head {
+  fill: #fff;
+}
+
+.mascot-badge.bull .snout {
+  fill: #d6f3f0;
+}
+
+.mascot-badge.bear .snout {
+  fill: #fde0df;
+}
+
+.mascot-badge.bull .eye {
+  fill: var(--bull-deep);
+}
+
+.mascot-badge.bear .eye {
+  fill: var(--bear-deep);
+}
+
+/* The side the model leans toward glows and breathes; the other slumps and fades. */
+.hero.up .bear-side .mascot-badge {
+  transform: scale(0.8) rotate(-10deg);
+  opacity: 0.45;
+}
+
+.hero.down .bull-side .mascot-badge {
+  transform: scale(0.8) rotate(10deg);
+  opacity: 0.45;
+}
+
+.hero.up .bull-side .mascot-badge,
+.hero.down .bear-side .mascot-badge {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.hero.strong.up .bull-side .mascot-badge,
+.hero.strong.down .bear-side .mascot-badge {
+  animation-duration: 1.3s;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+.hero.up .bull-side .mascot-badge {
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--bull) 60%, transparent));
+}
+
+.hero.down .bear-side .mascot-badge {
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--bear) 60%, transparent));
+}
+
+.hero.strong.up .bull-side .mascot-badge {
+  filter: drop-shadow(0 0 32px var(--bull));
+}
+
+.hero.strong.down .bear-side .mascot-badge {
+  filter: drop-shadow(0 0 32px var(--bear));
+}
+
+.mid {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.when {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.verdict {
+  animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  font-family: Anton, Impact, sans-serif;
+  font-size: 76px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tug {
+  position: relative;
+  width: 100%;
+  height: 38px;
+  display: flex;
+  border-radius: 999px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 2px var(--border);
+}
+
+.tug .b {
+  position: relative;
+  overflow: hidden;
+  animation: tug-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: flex;
   align-items: center;
-  justify-content: center;
+  padding-left: 16px;
   white-space: nowrap;
+  background: linear-gradient(90deg, var(--bull-deep), var(--bull));
 }
 
-.meter .bull {
-  background: var(--bull);
+.tug .r {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 16px;
+  white-space: nowrap;
+  background: linear-gradient(90deg, var(--bear), var(--bear-deep));
 }
 
-.meter .bear {
-  background: var(--bear);
+.tug .knot {
+  animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  background: #fff;
+  box-shadow: 0 0 12px #fff;
 }
 
-/* Track record */
-.stats {
-  grid-area: stats;
-  display: grid;
-  gap: 14px;
-  align-content: start;
+/* Light sweeping across the winner's half, toward the middle. */
+.hero.up .tug .b::after,
+.hero.down .tug .r::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
 }
 
-.record td,
-.record thead th {
-  text-align: right;
+.hero.up .tug .b::after {
+  animation: sweep-right 2.2s linear infinite;
 }
 
-.record tbody th {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
+.hero.down .tug .r::after {
+  animation: sweep-left 2.2s linear infinite;
 }
 
-.record td {
-  font-size: 18px;
-  font-weight: 700;
+/* The marker keeps straining toward the winner. */
+.hero.up .tug .knot {
+  animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), strain-right 0.9s ease-in-out 1.2s infinite alternate;
+}
+
+.hero.down .tug .knot {
+  animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), strain-left 0.9s ease-in-out 1.2s infinite alternate;
+}
+
+@keyframes tug-in {
+  from {
+    width: 50%;
+  }
+}
+
+@keyframes knot-in {
+  from {
+    left: 50%;
+  }
+}
+
+@keyframes strain-right {
+  to {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes strain-left {
+  to {
+    transform: translateX(-4px);
+  }
+}
+
+@keyframes sweep-right {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@keyframes sweep-left {
+  from {
+    right: -30%;
+  }
+  to {
+    right: 100%;
+  }
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero *,
+  .hero *::after {
+    animation: none !important;
+  }
+}
+
+.chip {
+  padding: 5px 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 /* Chart */
-.chart-card {
+.chart-panel {
   grid-area: chart;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
 }
 
 .chart {
@@ -239,60 +467,102 @@ footer {
   min-height: 320px;
 }
 
-/* Calls */
+/* Scoreboard */
+.score {
+  grid-area: score;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.score h2 {
+  margin-bottom: 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.tile {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tile);
+}
+
+.tile .label {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tile .num {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 42px;
+  line-height: 1.15;
+}
+
+/* Past calls */
 .calls {
   grid-area: calls;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-height: 0;
 }
 
 .scroll {
   overflow-y: auto;
-  max-height: 360px;
+  max-height: 380px;
   min-height: 0;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 
 th,
 td {
   text-align: left;
-  padding: 5px 4px;
+  padding: 7px 4px;
   border-top: 1px solid var(--border);
   white-space: nowrap;
 }
 
 th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+thead th {
   position: sticky;
   top: 0;
   background: var(--card);
-  color: var(--muted);
-  font-weight: 500;
   border-top: none;
 }
 
-/* Two columns: prediction, stats and calls on the left, chart on the right. */
-@media (min-width: 900px) {
+/* Wide screens: a no-scroll dashboard with chart, scoreboard and calls side by side. */
+@media (min-width: 1100px) {
   main {
     height: 100vh;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .layout {
     min-height: 0;
-    grid-template-columns: 340px minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 350px 380px;
+    grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
-      "prediction chart"
-      "stats chart"
-      "calls chart";
+      "hero hero hero"
+      "chart score calls";
   }
 
   .scroll {
@@ -301,28 +571,71 @@ th {
   }
 }
 
-/* Three columns: the call list moves to its own full-height column. */
-@media (min-width: 1300px) {
-  .layout {
-    grid-template-columns: 320px minmax(0, 1fr) 340px;
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "prediction chart calls"
-      "stats chart calls";
-  }
-}
-
-/* Short screens: let the page scroll instead of squeezing the panels. */
-@media (min-width: 900px) and (max-height: 640px) {
+/* Short wide screens: let the page scroll instead of squeezing the panels. */
+@media (min-width: 1100px) and (max-height: 760px) {
   main {
     height: auto;
   }
 
+  .chart {
+    min-height: 420px;
+  }
+
   .scroll {
-    max-height: 360px;
+    max-height: 420px;
   }
 }
 
-.star {
-  color: #f0b90b;
+/* Medium screens: scoreboard and calls share a row under the chart. */
+@media (min-width: 760px) and (max-width: 1099px) {
+  .layout {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "hero hero"
+      "chart chart"
+      "score calls";
+  }
+}
+
+/* Phones: smaller mascots and headline. */
+@media (max-width: 640px) {
+  main {
+    padding: 12px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .hero {
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    gap: 10px;
+    padding: 14px 12px;
+  }
+
+  .verdict {
+    font-size: 54px;
+  }
+
+  .tug {
+    font-size: 13px;
+    height: 32px;
+  }
+
+  .tug .b {
+    padding-left: 10px;
+  }
+
+  .tug .r {
+    padding-right: 10px;
+  }
+
+  .when {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .tile .num {
+    font-size: 34px;
+  }
 }

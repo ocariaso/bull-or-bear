@@ -27,7 +27,7 @@ function themeOptions() {
   const v = (name: string) => css.getPropertyValue(name).trim();
   return {
     chart: {
-      layout: { background: { type: ColorType.Solid, color: v("--card") }, textColor: v("--muted") },
+      layout: { background: { type: ColorType.Solid, color: v("--card") }, textColor: v("--muted"), fontFamily: "Inter, system-ui, sans-serif" },
       grid: { vertLines: { color: v("--border") }, horzLines: { color: v("--border") } },
       rightPriceScale: { borderColor: v("--border") },
       timeScale: { borderColor: v("--border") },
