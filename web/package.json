@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vitest run && tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run"
   },
