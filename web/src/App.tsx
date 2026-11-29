@@ -1,8 +1,9 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { fetchClosedCandles } from "./binance";
 import Chart, { type Focus, type Tick, type TipContent } from "./Chart";
 import { explain } from "./explain";
 import { day, span } from "./time";
+import Benchmark from "./Benchmark";
 import Mascot, { SplitLogo } from "./Mascot";
 import TimeFramePicker from "./TimeFramePicker";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
@@ -220,6 +221,8 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
     };
   };
   const [whyOpen, setWhyOpen] = useState(false);
+  const [benchOpen, setBenchOpen] = useState(false);
+  const closeBench = useCallback(() => setBenchOpen(false), []);
   const select = (openTime: number) => {
     if (openTime === currentOpen) setSelected(null);
     else if (byOpen.has(openTime)) setSelected(openTime);
@@ -279,7 +282,11 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
         <section className="panel score">
           <h2>
             Scoreboard
+            <button className="bench-link" onClick={() => setBenchOpen(true)}>
+              Benchmark ▸
+            </button>
           </h2>
+          {benchOpen && <Benchmark frames={TIME_FRAMES} onClose={closeBench} />}
           <div className="tiles">
             <div className="tile">
               <p className="label">Strong · tested</p>
@@ -343,7 +350,6 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               <span>now</span>
             </p>
           </div>
-          <p className="note fine">Tested on 3 years of unseen data</p>
         </section>
       </div>
 
