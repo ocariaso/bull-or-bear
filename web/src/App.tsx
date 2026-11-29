@@ -126,8 +126,6 @@ export default function App() {
 
 function Ready({ state, interval, now }: { state: Extract<State, { status: "ready" }>; interval: string; now: number }) {
   const { model, candles, latest, history, signals, low, nextClose } = state;
-  const [showAll, setShowAll] = useState(true);
-  const rows = showAll ? history : signals;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
   const wait = Math.max(nextClose + REFRESH_DELAY_MS - now, 0);
@@ -194,15 +192,10 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
 
       <section className="card calls">
         <h2>Calls, last {TRACK_RECORD_DAYS} days</h2>
-        <div className="toggle" role="group" aria-label="Which calls to list">
-          <button aria-pressed={!showAll} onClick={() => setShowAll(false)}>
-            High confidence <span className="muted">{signals.length}</span>
-          </button>
-          <button aria-pressed={showAll} onClick={() => setShowAll(true)}>
-            All calls <span className="muted">{history.length}</span>
-          </button>
-        </div>
-        {rows.length === 0 ? (
+        <p className="muted small">
+          <span className="star">★</span> strong signal · {signals.length} of {history.length}
+        </p>
+        {history.length === 0 ? (
           <p className="muted small">No calls yet.</p>
         ) : (
           <div className="scroll">
@@ -216,13 +209,18 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
                 </tr>
               </thead>
               <tbody>
-                {rows.map((s) => (
-                  <tr key={s.openTime} className={s.high ? "" : "low-row"}>
+                {history.map((s) => (
+                  <tr key={s.openTime}>
                     <td>
                       {day(s.openTime)} {span(s.openTime, s.openTime + INTERVAL_MS[interval])}
                     </td>
                     <td className={s.up ? "bull-text" : "bear-text"}>
                       {s.up ? "Bull" : "Bear"} {pct(s.pct)}
+                      {s.high && (
+                        <span className="star" title="Strong signal">
+                          {" "}★
+                        </span>
+                      )}
                     </td>
                     <td>{pct(s.move, 2)}</td>
                     <td>{s.right ? "✓" : "✗"}</td>
