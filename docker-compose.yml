@@ -1,0 +1,20 @@
+services:
+  web:
+    build: web
+    ports:
+      - "5180:5180"
+    volumes:
+      - ./web:/app/web
+      - web-node-modules:/app/web/node_modules
+
+  training:
+    build: training
+    user: "${UID:-1000}:${GID:-1000}"
+    profiles: [tools]
+    volumes:
+      - ./training:/app/training
+      - ./data:/app/data
+      - ./web:/app/web
+
+volumes:
+  web-node-modules:
