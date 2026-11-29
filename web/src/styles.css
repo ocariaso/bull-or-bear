@@ -165,53 +165,100 @@ h1 {
   font: 700 15px var(--mono);
 }
 
-.frames {
+/* Time frame picker: a clock button with a menu of every time frame. */
+.tf {
   position: relative;
-  display: flex;
-  gap: 4px;
   margin-left: auto;
 }
 
-.hint {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 10;
-  padding: 5px 10px;
+.tf-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--card);
   color: var(--text);
-  font-size: 11px;
-  white-space: nowrap;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-}
-
-.frames button {
-  font: inherit;
-  font-weight: 700;
-  font-size: 12px;
-  padding: 4px 11px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: none;
-  color: var(--text);
+  font: 800 13px Inter, system-ui, sans-serif;
   cursor: pointer;
 }
 
-.frames button[aria-pressed="true"] {
+.tf-button svg {
+  width: 15px;
+  height: 15px;
+  color: var(--bull);
+}
+
+.tf-button[aria-expanded="true"] {
   border-color: var(--text);
 }
 
-.frames button[aria-disabled="true"] {
+.tf-chevron {
   color: var(--muted);
-  cursor: help;
+  font-size: 10px;
 }
 
-.frames small {
-  margin-left: 4px;
-  font-weight: 500;
-  font-size: 9px;
+.tf-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 190px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.tf-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tf-menu li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tf-menu li:hover:not([aria-disabled="true"]),
+.tf-menu li:focus-visible {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  outline: none;
+}
+
+.tf-menu li[aria-selected="true"] .tf-state {
+  color: var(--bull);
+}
+
+.tf-menu li[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tf-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tf-state svg {
+  width: 10px;
+  height: 10px;
+}
+
+.tf-menu .fine {
+  padding: 4px 10px 6px;
 }
 
 footer {
@@ -971,14 +1018,18 @@ thead th {
     font-size: 14px;
   }
 
-  .frames {
+  .tf {
     grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
     margin-left: 0;
   }
 
-  .frames button {
-    padding: 6px 0;
+  .tf-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tf-menu {
+    left: 0;
+    width: auto;
   }
 }

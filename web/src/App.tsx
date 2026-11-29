@@ -4,19 +4,19 @@ import Chart, { type Focus, type Tick, type TipContent } from "./Chart";
 import { explain } from "./explain";
 import { day, span } from "./time";
 import Mascot, { SplitLogo } from "./Mascot";
+import TimeFramePicker from "./TimeFramePicker";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
 
 const SYMBOL = "BTCUSDT";
 const TIME_FRAMES = [
-  { id: "15m", ready: false },
-  { id: "1h", ready: true },
-  { id: "4h", ready: true },
-  { id: "1d", ready: false },
+  { id: "15m", name: "15 minutes", ready: false },
+  { id: "1h", name: "1 hour", ready: true },
+  { id: "4h", name: "4 hours", ready: true },
+  { id: "1d", name: "1 day", ready: false },
 ];
 const TRACK_RECORD_DAYS = 30;
 const HIT_MAP_CALLS = 24;
 const REFRESH_DELAY_MS = 10_000;
-const NOT_READY = "Coming when we can prove it works";
 
 type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number; high: boolean };
 type Tally = { right: number; total: number };
@@ -64,13 +64,6 @@ export default function App() {
   const [timeFrame, setTimeFrame] = useState("1h");
   const [state, setState] = useState<State>({ status: "loading" });
   const [tick, setTick] = useState<Tick | null>(null);
-  const [hint, setHint] = useState(false);
-
-  useEffect(() => {
-    if (!hint) return;
-    const id = window.setTimeout(() => setHint(false), 2500);
-    return () => window.clearTimeout(id);
-  }, [hint]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,25 +129,7 @@ export default function App() {
             </div>
           </dl>
         </div>
-        <nav className="frames" aria-label="Time frame">
-          {TIME_FRAMES.map((f) => (
-            <button
-              key={f.id}
-              aria-disabled={!f.ready}
-              aria-pressed={f.id === timeFrame}
-              title={f.ready ? undefined : NOT_READY}
-              onClick={() => (f.ready ? setTimeFrame(f.id) : setHint(true))}
-            >
-              {f.id}
-              {!f.ready && <small>soon</small>}
-            </button>
-          ))}
-          {hint && (
-            <p className="hint" role="status">
-              {NOT_READY}
-            </p>
-          )}
-        </nav>
+        <TimeFramePicker frames={TIME_FRAMES} value={timeFrame} onChange={setTimeFrame} />
       </header>
 
       <div className="layout">
