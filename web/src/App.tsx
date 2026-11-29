@@ -118,7 +118,7 @@ export default function App() {
 
 function Ready({ state, interval, now }: { state: Extract<State, { status: "ready" }>; interval: string; now: number }) {
   const { model, candles, latest, history, signals, low, nextClose } = state;
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const rows = showAll ? history : signals;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
@@ -129,7 +129,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
     const past = signals.map((s) => ({ openTime: s.openTime, up: s.up }));
     return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
   }, [signals, latest, nextClose, interval, up]);
-  const live = (x: Tally) => (x.total ? `${x.right} of ${x.total} right (${pct(x.right / x.total)})` : "none yet");
+  const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
 
   return (
     <>
@@ -145,35 +145,38 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
         <p className={`badge ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "High confidence" : "Low confidence"}</p>
         <p className="muted small">
           {high
-            ? `Calls like this were right ${pct(t.confident_accuracy, 1)} of the time in testing.`
-            : `Calls like this were right ${pct(t.low_confidence_accuracy, 1)} of the time in testing, close to a coin flip. High-confidence calls: ${pct(t.confident_accuracy, 1)}.`}
+            ? `Strong signal. Right about ${pct(t.confident_accuracy)} of the time.`
+            : "Weak signal. About as reliable as a coin flip."}
         </p>
         <p className="muted small">
-          Next update in {Math.floor(wait / 60_000)}:{String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}
+          New call in {Math.floor(wait / 60_000)}:{String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}
         </p>
       </section>
 
       <section className="card stats">
         <h2>Track record</h2>
-        <div>
-          <p className="label">High confidence · ~{pct(t.coverage)} of hours · in testing</p>
-          <p className="value">
-            {pct(t.confident_accuracy, 1)} right <span className="muted">± {pct(t.confident_ci95, 1)}</span>
-          </p>
-          <p className="muted small">
-            Live, last {TRACK_RECORD_DAYS} days: {live({ right, total: signals.length })} · simple rule: {pct(t.baseline_accuracy, 1)}
-          </p>
-        </div>
-        <div>
-          <p className="label">Low confidence · the other hours · in testing</p>
-          <p className="value">
-            {pct(t.low_confidence_accuracy, 1)} right <span className="muted">± {pct(t.low_confidence_ci95, 1)}</span>
-          </p>
-          <p className="muted small">
-            Live, last {TRACK_RECORD_DAYS} days: {live(low)}
-          </p>
-        </div>
-        <p className="muted small">Tested on {t.period}, data the model never saw. Small live samples swing a lot.</p>
+        <table className="record">
+          <thead>
+            <tr>
+              <th />
+              <th>Tested</th>
+              <th>Last {TRACK_RECORD_DAYS} days</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Strong signals</th>
+              <td>{pct(t.confident_accuracy)}</td>
+              <td>{live({ right, total: signals.length })}</td>
+            </tr>
+            <tr>
+              <th scope="row">Weak signals</th>
+              <td>{pct(t.low_confidence_accuracy)}</td>
+              <td>{live(low)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="muted small">A coin flip is 50%. Tested on 3 years of past data.</p>
       </section>
 
       <section className="card chart-card">

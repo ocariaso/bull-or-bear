@@ -209,15 +209,20 @@ footer {
   align-content: start;
 }
 
-.label {
-  font-size: 13px;
-  color: var(--muted);
+.record td,
+.record thead th {
+  text-align: right;
 }
 
-.value {
+.record tbody th {
+  color: var(--text);
+  font-size: 15px;
   font-weight: 600;
+}
+
+.record td {
   font-size: 18px;
-  margin: 2px 0;
+  font-weight: 700;
 }
 
 /* Chart */
