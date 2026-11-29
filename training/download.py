@@ -67,7 +67,7 @@ def clean(frames: list[pd.DataFrame], interval: str) -> pd.DataFrame:
         raise ValueError(f"{bad.sum()} candles with inconsistent OHLC")
 
     # Binance's Feb 2018 outage left candles off the time grid; drop them and treat as a gap.
-    off_grid = df["open_time"] != df["open_time"].dt.floor(interval)
+    off_grid = df["open_time"] != df["open_time"].dt.floor(pd.Timedelta(interval))
     if off_grid.any():
         print(f"dropped {off_grid.sum()} off-grid candles")
     return df[~off_grid].reset_index(drop=True)

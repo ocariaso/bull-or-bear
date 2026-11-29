@@ -28,7 +28,7 @@ export type Model = {
 
 export type Prediction = { index: number; openTime: number; pUp: number; confident: boolean; cutoff: number };
 
-export const INTERVAL_MS: Record<string, number> = { "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000 };
+export const INTERVAL_MS: Record<string, number> = { "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000 };
 
 const mean = (w: number[]) => w.reduce((a, b) => a + b, 0) / w.length;
 

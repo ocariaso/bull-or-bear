@@ -10,6 +10,7 @@ import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "
 const SYMBOL = "BTCUSDT";
 const TIME_FRAMES = [
   { id: "15m", name: "15 minutes", ready: false },
+  { id: "30m", name: "30 minutes", ready: true },
   { id: "1h", name: "1 hour", ready: true },
   { id: "4h", name: "4 hours", ready: true },
   { id: "1d", name: "1 day", ready: false },

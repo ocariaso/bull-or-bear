@@ -19,8 +19,12 @@ CONFIDENCE_DAYS = 30
 TEST_MONTHS = 36
 RECENT_MONTHS = 12
 GATE_COVERAGE = (0.07, 0.13)
-# 4h has too little history on its own, so it also learns from 1h candles with a smaller model.
-TRAINING = {"1h": {"pool": None, "simple": False}, "4h": {"pool": ["1h", "4h"], "simple": True}}
+# 30m and 4h also learn from 1h candles with a smaller model, which tested better than training alone.
+TRAINING = {
+    "30m": {"pool": ["30m", "1h"], "simple": True},
+    "1h": {"pool": None, "simple": False},
+    "4h": {"pool": ["1h", "4h"], "simple": True},
+}
 
 
 def confidence_window(interval: str) -> int:

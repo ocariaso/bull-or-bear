@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import model1h from "../public/models/1h.json";
+import model30m from "../public/models/30m.json";
 import model4h from "../public/models/4h.json";
 import fixture1h from "./predict.fixture.1h.json";
+import fixture30m from "./predict.fixture.30m.json";
 import fixture4h from "./predict.fixture.4h.json";
 import { explain } from "./explain";
 import { type Candle, type Model, analyze, contributions, features } from "./predict";
 
 const cases = [
+  { interval: "30m", model: model30m as unknown as Model, fixture: fixture30m },
   { interval: "1h", model: model1h as unknown as Model, fixture: fixture1h },
   { interval: "4h", model: model4h as unknown as Model, fixture: fixture4h },
 ];
