@@ -2,7 +2,7 @@ name: Retrain models
 
 on:
   schedule:
-    - cron: "5 16 * * *"
+    - cron: "5 2 * * *"
   workflow_dispatch:
 
 permissions:
