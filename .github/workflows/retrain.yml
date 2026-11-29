@@ -2,7 +2,7 @@ name: Retrain 1h model
 
 on:
   schedule:
-    - cron: "30 0 * * 1"
+    - cron: "5 16 * * *"
   workflow_dispatch:
 
 permissions:
@@ -74,7 +74,7 @@ jobs:
         run: |
           body="$RUNNER_TEMP/issue.md"
           { cat "$RUNNER_TEMP/summary.md" 2>/dev/null; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; } > "$body"
-          title="Weekly 1h retraining failed"
+          title="Daily 1h retraining failed"
           existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file "$body"
