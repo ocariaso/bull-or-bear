@@ -137,6 +137,17 @@ h1 {
   text-transform: uppercase;
 }
 
+.market {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.coin {
+  width: 30px;
+  height: 30px;
+}
+
 .quotes {
   display: flex;
   gap: 26px;
@@ -796,6 +807,15 @@ thead th {
 
   h1 {
     font-size: 20px;
+  }
+
+  .market {
+    justify-content: flex-end;
+  }
+
+  .coin {
+    width: 24px;
+    height: 24px;
   }
 
   .quotes {

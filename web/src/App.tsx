@@ -128,24 +128,27 @@ export default function App() {
             <span className="bull-text">Bull</span> or <span className="bear-text">Bear</span>
           </h1>
         </div>
-        <dl className="quotes">
-          <div>
-            <dt>BTC/USDT</dt>
-            <dd className={dir}>{current ? price(current) : "–"}</dd>
-          </div>
-          <div>
-            <dt>{timeFrame === "1h" ? "This hour" : `This ${timeFrame} candle`}</dt>
-            <dd className={dir}>{change === undefined ? "–" : signed(change)}</dd>
-          </div>
-          <div className="wide-only">
-            <dt>24h high</dt>
-            <dd>{high24 ? Math.round(high24).toLocaleString("en-US") : "–"}</dd>
-          </div>
-          <div className="wide-only">
-            <dt>24h low</dt>
-            <dd>{low24 ? Math.round(low24).toLocaleString("en-US") : "–"}</dd>
-          </div>
-        </dl>
+        <div className="market">
+          <img className="coin" src={`${import.meta.env.BASE_URL}btc.svg`} alt="Bitcoin" />
+          <dl className="quotes">
+            <div>
+              <dt>BTC/USDT</dt>
+              <dd className={dir}>{current ? price(current) : "–"}</dd>
+            </div>
+            <div>
+              <dt>{timeFrame === "1h" ? "This hour" : `This ${timeFrame} candle`}</dt>
+              <dd className={dir}>{change === undefined ? "–" : signed(change)}</dd>
+            </div>
+            <div className="wide-only">
+              <dt>24h high</dt>
+              <dd>{high24 ? Math.round(high24).toLocaleString("en-US") : "–"}</dd>
+            </div>
+            <div className="wide-only">
+              <dt>24h low</dt>
+              <dd>{low24 ? Math.round(low24).toLocaleString("en-US") : "–"}</dd>
+            </div>
+          </dl>
+        </div>
         <nav className="frames" aria-label="Time frame">
           {TIME_FRAMES.map((f) => (
             <button
