@@ -1,0 +1,114 @@
+import argparse
+import hashlib
+import io
+import zipfile
+from datetime import date, timedelta
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+BASE = "https://data.binance.vision/data/spot"
+DATA = Path(__file__).resolve().parent.parent / "data"
+COLUMNS = ["open_time", "open", "high", "low", "close", "volume", "close_time",
+           "quote_volume", "num_trades", "taker_base", "taker_quote", "ignore"]
+
+
+def archive_urls(symbol: str, interval: str, start: date, today: date) -> list[str]:
+    urls = []
+    month = start.replace(day=1)
+    this_month = today.replace(day=1)
+    while month < this_month:
+        urls.append(f"{BASE}/monthly/klines/{symbol}/{interval}/{symbol}-{interval}-{month:%Y-%m}.zip")
+        month = (month + timedelta(days=32)).replace(day=1)
+    day = this_month
+    while day < today:
+        urls.append(f"{BASE}/daily/klines/{symbol}/{interval}/{symbol}-{interval}-{day:%Y-%m-%d}.zip")
+        day += timedelta(days=1)
+    return urls
+
+
+def fetch(url: str, dest: Path) -> bool:
+    """Download a zip and verify its SHA256, returning False if Binance hasn't published it yet."""
+    if dest.exists():
+        return True
+    resp = requests.get(url, timeout=60)
+    if resp.status_code == 404:
+        return False
+    resp.raise_for_status()
+    expected = requests.get(url + ".CHECKSUM", timeout=60).text.split()[0]
+    if hashlib.sha256(resp.content).hexdigest() != expected:
+        raise ValueError(f"checksum mismatch: {url}")
+    dest.write_bytes(resp.content)
+    return True
+
+
+def read_zip(path: Path) -> pd.DataFrame:
+    with zipfile.ZipFile(path) as zf:
+        raw = zf.read(zf.namelist()[0])
+    df = pd.read_csv(io.BytesIO(raw), header=None, names=COLUMNS, dtype=str)
+    return df[df["open_time"].str.isdigit()]
+
+
+def clean(frames: list[pd.DataFrame], interval: str) -> pd.DataFrame:
+    df = pd.concat(frames, ignore_index=True)
+    ts = df["open_time"].astype("int64")
+    # Binance switched spot timestamps from ms to µs in 2025.
+    ts = ts.where(ts < 10**14, ts // 1000)
+    df = pd.DataFrame({
+        "open_time": pd.to_datetime(ts, unit="ms", utc=True),
+        **{c: df[c].astype("float64") for c in ["open", "high", "low", "close", "volume"]},
+        "num_trades": df["num_trades"].astype("int64"),
+    })
+    df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
+
+    bad = (df["high"] < df[["open", "close"]].max(axis=1)) | (df["low"] > df[["open", "close"]].min(axis=1))
+    if bad.any():
+        raise ValueError(f"{bad.sum()} candles with inconsistent OHLC")
+
+    # Binance's Feb 2018 outage left candles off the time grid; drop them and treat as a gap.
+    off_grid = df["open_time"] != df["open_time"].dt.floor(interval)
+    if off_grid.any():
+        print(f"dropped {off_grid.sum()} off-grid candles")
+    return df[~off_grid].reset_index(drop=True)
+
+
+def report_gaps(df: pd.DataFrame, interval: str) -> None:
+    step = pd.Timedelta(interval)
+    diff = df["open_time"].diff()
+    gaps = df[diff > step]
+    missing = int(((diff[diff > step] / step) - 1).sum())
+    print(f"{len(gaps)} gaps, {missing} missing candles")
+    for t, d in zip(gaps["open_time"], diff[gaps.index]):
+        print(f"  {t - d + step:%Y-%m-%d %H:%M} → {t:%Y-%m-%d %H:%M}  ({int(d / step) - 1} missing)")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--symbol", default="BTCUSDT")
+    parser.add_argument("--interval", default="1h")
+    parser.add_argument("--start", default="2017-08-01", type=date.fromisoformat)
+    args = parser.parse_args()
+
+    raw_dir = DATA / "raw" / args.interval
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    frames = []
+    for url in archive_urls(args.symbol, args.interval, args.start, date.today()):
+        dest = raw_dir / url.rsplit("/", 1)[1]
+        if fetch(url, dest):
+            frames.append(read_zip(dest))
+        else:
+            print(f"not published yet: {dest.name}")
+
+    df = clean(frames, args.interval)
+    out = DATA / f"{args.symbol.lower()}_{args.interval}.parquet"
+    df.to_parquet(out, index=False)
+
+    print(f"{len(df)} candles, {df['open_time'].iloc[0]} → {df['open_time'].iloc[-1]}")
+    report_gaps(df, args.interval)
+    print(f"saved {out}")
+
+
+if __name__ == "__main__":
+    main()
