@@ -110,7 +110,7 @@ export default function App() {
       </div>
 
       <footer className="muted">
-        Analysis, not financial advice. Past accuracy doesn't guarantee future results. Data from Binance.
+        Not financial advice. Prices from Binance.
       </footer>
     </main>
   );
@@ -181,7 +181,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
 
       <section className="card chart-card">
         <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} />
-        <p className="muted small">▲▼ high-confidence calls on the candle they predicted · live price from Binance</p>
+        <p className="muted small">▲ strong Bull · ▼ strong Bear</p>
       </section>
 
       <section className="card calls">
