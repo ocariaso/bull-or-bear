@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchClosedCandles } from "./binance";
 import Chart, { type Tick } from "./Chart";
-import Mascot from "./Mascot";
+import Mascot, { SplitLogo } from "./Mascot";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
 
 const SYMBOL = "BTCUSDT";
@@ -113,11 +113,10 @@ export default function App() {
     <main>
       <header className="ticker">
         <div className="logo">
-          <Mascot animal="bull" />
+          <SplitLogo />
           <h1>
             <span className="bull-text">Bull</span> or <span className="bear-text">Bear</span>
           </h1>
-          <Mascot animal="bear" />
         </div>
         <dl className="quotes">
           <div>

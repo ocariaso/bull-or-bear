@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 const BULL = (
   <>
     <path d="M17 22 C 8 21, 4 14, 6 6 C 9 12, 14 15, 21 15 Z" />
@@ -46,6 +48,38 @@ export default function Mascot({ animal }: { animal: "bull" | "bear" }) {
         <g className="head">{animal === "bull" ? BULL : BEAR}</g>
         {animal === "bull" ? BULL_FACE : BEAR_FACE}
       </g>
+    </svg>
+  );
+}
+
+/** One round logo: the bull's half on the left and the bear's half on the right, split by a dark line. */
+export function SplitLogo() {
+  const id = useId();
+  return (
+    <svg className="split-logo" viewBox="0 0 64 64" role="img" aria-label="Bull or Bear">
+      <defs>
+        <clipPath id={`${id}-l`}>
+          <rect width="32" height="64" />
+        </clipPath>
+        <clipPath id={`${id}-r`}>
+          <rect x="32" width="32" height="64" />
+        </clipPath>
+      </defs>
+      <g className="mascot-badge bull" clipPath={`url(#${id}-l)`}>
+        <circle className="badge-bg" cx="32" cy="32" r="32" />
+        <g transform="translate(9.6 9.6) scale(0.7)">
+          <g className="head">{BULL}</g>
+          {BULL_FACE}
+        </g>
+      </g>
+      <g className="mascot-badge bear" clipPath={`url(#${id}-r)`}>
+        <circle className="badge-bg" cx="32" cy="32" r="32" />
+        <g transform="translate(9.6 9.6) scale(0.7)">
+          <g className="head">{BEAR}</g>
+          {BEAR_FACE}
+        </g>
+      </g>
+      <line className="split" x1="32" y1="0" x2="32" y2="64" />
     </svg>
   );
 }

@@ -103,8 +103,18 @@ dd {
   gap: 8px;
 }
 
-.logo .mascot-badge {
-  width: 28px;
+.split-logo {
+  display: block;
+  width: 32px;
+}
+
+.split-logo .mascot-badge {
+  transition: none;
+}
+
+.split-logo .split {
+  stroke: var(--bg);
+  stroke-width: 2.5;
 }
 
 h1 {
@@ -723,8 +733,8 @@ thead th {
     gap: 6px;
   }
 
-  .logo .mascot-badge {
-    width: 22px;
+  .split-logo {
+    width: 26px;
   }
 
   h1 {
