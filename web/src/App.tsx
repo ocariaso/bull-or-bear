@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchClosedCandles } from "./binance";
-import Chart from "./Chart";
+import Chart, { type Tick } from "./Chart";
 import Mascot from "./Mascot";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
 
@@ -12,6 +12,7 @@ const TIME_FRAMES = [
   { id: "1d", ready: false },
 ];
 const TRACK_RECORD_DAYS = 30;
+const HIT_MAP_HOURS = 24;
 const REFRESH_DELAY_MS = 10_000;
 
 type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number; high: boolean };
@@ -23,6 +24,8 @@ type State =
   | { status: "ready"; model: Model; candles: Candle[]; latest: Prediction; history: Signal[]; signals: Signal[]; low: Tally; nextClose: number };
 
 const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
+const signed = (x: number, digits = 2) => `${x > 0 ? "+" : ""}${pct(x, digits)}`;
+const price = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
 const hour = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric" });
@@ -65,6 +68,7 @@ async function load(interval: string): Promise<State> {
 export default function App() {
   const [timeFrame, setTimeFrame] = useState("1h");
   const [state, setState] = useState<State>({ status: "loading" });
+  const [tick, setTick] = useState<Tick | null>(null);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -95,15 +99,44 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
+  const candles = state.status === "ready" ? state.candles : [];
+  const lastClosed = candles.at(-1);
+  const live = tick && lastClosed && tick.openTime > lastClosed.openTime ? tick : null;
+  const current = live?.close ?? lastClosed?.close;
+  const change = live ? live.close / live.open - 1 : undefined;
+  const day24 = candles.slice(-23);
+  const high24 = day24.length ? Math.max(...day24.map((c) => c.high), live?.high ?? 0) : undefined;
+  const low24 = day24.length ? Math.min(...day24.map((c) => c.low), live?.low ?? Infinity) : undefined;
+  const dir = change === undefined ? "" : change >= 0 ? "bull-text" : "bear-text";
+
   return (
     <main>
-      <header className="top">
-        <div className="brand">
+      <header className="ticker">
+        <div className="logo">
+          <Mascot animal="bull" />
           <h1>
             <span className="bull-text">Bull</span> or <span className="bear-text">Bear</span>
           </h1>
-          <p className="muted">BTC/USDT · next 1-hour candle</p>
+          <Mascot animal="bear" />
         </div>
+        <dl className="quotes">
+          <div>
+            <dt>BTC/USDT</dt>
+            <dd className={dir}>{current ? price(current) : "–"}</dd>
+          </div>
+          <div>
+            <dt>This hour</dt>
+            <dd className={dir}>{change === undefined ? "–" : signed(change)}</dd>
+          </div>
+          <div className="wide-only">
+            <dt>24h high</dt>
+            <dd>{high24 ? Math.round(high24).toLocaleString("en-US") : "–"}</dd>
+          </div>
+          <div className="wide-only">
+            <dt>24h low</dt>
+            <dd>{low24 ? Math.round(low24).toLocaleString("en-US") : "–"}</dd>
+          </div>
+        </dl>
         <nav className="frames" aria-label="Time frame">
           {TIME_FRAMES.map((f) => (
             <button key={f.id} disabled={!f.ready} aria-pressed={f.id === timeFrame} onClick={() => setTimeFrame(f.id)}>
@@ -117,15 +150,26 @@ export default function App() {
       <div className="layout">
         {state.status === "loading" && <section className="panel full">Loading latest candles…</section>}
         {state.status === "error" && <section className="panel full error">{state.message} Retrying in a minute.</section>}
-        {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} />}
+        {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} onTick={setTick} />}
       </div>
 
-      <footer className="muted">Not financial advice. Prices from Binance.</footer>
+      <footer>
+        © {new Date().getFullYear()}{" "}
+        <a href="https://github.com/ocariaso" target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+          </svg>
+          ocariaso
+        </a>
+        . All rights reserved.
+      </footer>
     </main>
   );
 }
 
-function Ready({ state, interval, now }: { state: Extract<State, { status: "ready" }>; interval: string; now: number }) {
+type ReadyProps = { state: Extract<State, { status: "ready" }>; interval: string; now: number; onTick: (tick: Tick) => void };
+
+function Ready({ state, interval, now, onTick }: ReadyProps) {
   const { model, candles, latest, history, signals, low, nextClose } = state;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
@@ -137,22 +181,30 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
     return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
   }, [signals, latest, nextClose, interval, up]);
   const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
+  const countdown = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
   const lastStrong = signals[0];
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const strongToday = signals.filter((s) => s.openTime >= midnight).length + (high ? 1 : 0);
-  const countdown = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
+  const hits = history.slice(0, HIT_MAP_HOURS).reverse();
 
   return (
     <>
-      <section className={`hero ${up ? "up" : "down"} ${high ? "strong" : "weak"}`}>
-        <div className="side bull-side">
-          <Mascot animal="bull" />
-        </div>
-        <div className="mid">
-          <p className="when">
-            Next hour · until {clock(nextClose)} · new call in {countdown}
-          </p>
-          <p key={nextClose} className={`verdict ${up ? "bull-text" : "bear-text"}`}>{up ? "Bull" : "Bear"}</p>
+      <div className="side">
+        <section className={`panel signal ${up ? "up" : "down"} ${high ? "strong" : "weak"}`}>
+          <h2>
+            Signal <small>next 1h candle · until {clock(nextClose)}</small>
+          </h2>
+          <div className="faceoff">
+            <div className="bull-side">
+              <Mascot animal="bull" />
+            </div>
+            <p key={nextClose} className={`verdict ${up ? "bull-text" : "bear-text"}`}>
+              {up ? "Bull" : "Bear"}
+            </p>
+            <div className="bear-side">
+              <Mascot animal="bear" />
+            </div>
+          </div>
           <div key={nextClose} className="tug" role="img" aria-label={`Bull ${pct(latest.pUp)}, Bear ${pct(1 - latest.pUp)}`}>
             <span className="b" style={{ width: pct(latest.pUp, 1) }}>
               Bull {pct(latest.pUp)}
@@ -160,70 +212,89 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
             <span className="r">Bear {pct(1 - latest.pUp)}</span>
             <i className="knot" style={{ left: pct(latest.pUp, 1) }} />
           </div>
-          <p className={`chip ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "★ Strong signal" : "Weak signal"}</p>
-          <p className="note">
-            {high ? `Right about ${pct(t.confident_accuracy)} of the time.` : "About as reliable as a coin flip."}
-          </p>
-        </div>
-        <div className="side bear-side">
-          <Mascot animal="bear" />
-        </div>
-      </section>
+          <div className="meta">
+            <span className={`chip ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "★ Strong signal" : "Weak signal"}</span>
+            <span className="mono muted">new call {countdown}</span>
+          </div>
+          <p className="note">{high ? `Right about ${pct(t.confident_accuracy)} of the time.` : "About as reliable as a coin flip."}</p>
+        </section>
+
+        <section className="panel score">
+          <h2>
+            Scoreboard <small>share of calls right</small>
+          </h2>
+          <div className="tiles">
+            <div className="tile">
+              <p className="label">Strong · tested</p>
+              <p className="num bull-text">{pct(t.confident_accuracy)}</p>
+            </div>
+            <div className="tile">
+              <p className="label">Strong · {TRACK_RECORD_DAYS}d</p>
+              <p className="num bull-text">{live({ right, total: signals.length })}</p>
+            </div>
+            <div className="tile">
+              <p className="label">Weak · tested</p>
+              <p className="num">{pct(t.low_confidence_accuracy)}</p>
+            </div>
+            <div className="tile">
+              <p className="label">Weak · {TRACK_RECORD_DAYS}d</p>
+              <p className="num">{live(low)}</p>
+            </div>
+          </div>
+          <dl className="facts">
+            <dt>Latest strong</dt>
+            <dd>
+              {lastStrong ? (
+                <>
+                  <span className={lastStrong.up ? "bull-text" : "bear-text"}>
+                    {lastStrong.up ? "Bull" : "Bear"} {pct(lastStrong.pct)}
+                  </span>{" "}
+                  <span className="star">★</span> {lastStrong.right ? "✓" : "✗"}{" "}
+                  <span className="muted">{day(lastStrong.openTime)}</span>
+                </>
+              ) : (
+                "none yet"
+              )}
+            </dd>
+            <dt>Strong today</dt>
+            <dd>
+              {strongToday} <span className="muted">· usual {(signals.length / TRACK_RECORD_DAYS).toFixed(1)}/day</span>
+            </dd>
+            <dt>Strong bar</dt>
+            <dd>{Number.isNaN(latest.cutoff) ? "–" : `${pct(0.5 + latest.cutoff)}+`}</dd>
+          </dl>
+          <div className="hitmap">
+            <h3>
+              Last {HIT_MAP_HOURS} hours{" "}
+              <small>
+                {hits.filter((h) => h.right).length} of {hits.length} right · <span className="star">★</span> strong
+              </small>
+            </h3>
+            <div className="hits">
+              {hits.map((h) => (
+                <span
+                  key={h.openTime}
+                  className={h.right ? "ok" : "no"}
+                  title={`${day(h.openTime)} ${span(h.openTime, h.openTime + INTERVAL_MS[interval])}: ${h.up ? "Bull" : "Bear"} ${pct(h.pct)}, ${h.right ? "right" : "wrong"} (${signed(h.move)})`}
+                >
+                  {h.high ? "★" : h.right ? "✓" : "✗"}
+                </span>
+              ))}
+            </div>
+            <p className="axis">
+              <span>{HIT_MAP_HOURS}h ago</span>
+              <span>now</span>
+            </p>
+          </div>
+          <p className="note">Coin flip = 50%. Tested on 3 years of unseen data.</p>
+        </section>
+      </div>
 
       <section className="panel chart-panel">
-        <h2>Live chart</h2>
-        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} />
-      </section>
-
-      <section className="panel score">
-        <h2>Scoreboard</h2>
-        <div className="tiles">
-          <div className="tile">
-            <p className="label">Strong · tested</p>
-            <p className="num bull-text">{pct(t.confident_accuracy)}</p>
-          </div>
-          <div className="tile">
-            <p className="label">Strong · {TRACK_RECORD_DAYS} days</p>
-            <p className="num bull-text">{live({ right, total: signals.length })}</p>
-          </div>
-          <div className="tile">
-            <p className="label">Weak · tested</p>
-            <p className="num">{pct(t.low_confidence_accuracy)}</p>
-          </div>
-          <div className="tile">
-            <p className="label">Weak · {TRACK_RECORD_DAYS} days</p>
-            <p className="num">{live(low)}</p>
-          </div>
-        </div>
-        <p className="note">A coin flip is 50%. Tested on 3 years of past data.</p>
-        <div className="latest">
-          <p className="label">Latest strong signal</p>
-          {lastStrong ? (
-            <p className="line">
-              <span className={lastStrong.up ? "bull-text" : "bear-text"}>
-                {lastStrong.up ? "Bull" : "Bear"} {pct(lastStrong.pct)}
-              </span>{" "}
-              <span className="star">★</span> · {day(lastStrong.openTime)}{" "}
-              {span(lastStrong.openTime, lastStrong.openTime + INTERVAL_MS[interval])} ·{" "}
-              <span className={lastStrong.right ? "bull-text" : "bear-text"}>{lastStrong.right ? "✓ Right" : "✗ Wrong"}</span>{" "}
-              <span className="muted">({(lastStrong.move > 0 ? "+" : "") + pct(lastStrong.move, 2)})</span>
-            </p>
-          ) : (
-            <p className="note">None in the last {TRACK_RECORD_DAYS} days.</p>
-          )}
-          <div className="facts">
-            <div>
-              <p className="label">Strong today</p>
-              <p className="fact">{strongToday}</p>
-              <p className="note">usually ~{(signals.length / TRACK_RECORD_DAYS).toFixed(1)} a day</p>
-            </div>
-            <div>
-              <p className="label">Strong bar</p>
-              <p className="fact">{Number.isNaN(latest.cutoff) ? "–" : `${pct(0.5 + latest.cutoff)}+`}</p>
-              <p className="note">how sure the model must be</p>
-            </div>
-          </div>
-        </div>
+        <h2>
+          BTC/USDT · {interval} <small>prices from Binance · ▲▼ strong calls</small>
+        </h2>
+        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} onTick={onTick} />
       </section>
 
       <section className="panel calls">
@@ -253,14 +324,14 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
                       {day(s.openTime)} {span(s.openTime, s.openTime + INTERVAL_MS[interval])}
                     </td>
                     <td className={s.up ? "bull-text" : "bear-text"}>
-                      {s.up ? "Bull" : "Bear"} {pct(s.pct)}
+                      {s.up ? "BULL" : "BEAR"} {pct(s.pct)}
                       {s.high && (
                         <span className="star" title="Strong signal">
                           {" "}★
                         </span>
                       )}
                     </td>
-                    <td>{(s.move > 0 ? "+" : "") + pct(s.move, 2)}</td>
+                    <td className={s.move > 0 ? "bull-text" : "bear-text"}>{signed(s.move)}</td>
                     <td className={s.right ? "bull-text" : "bear-text"}>{s.right ? "✓" : "✗"}</td>
                   </tr>
                 ))}

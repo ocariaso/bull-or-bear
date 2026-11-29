@@ -1,25 +1,28 @@
-/* Arena theme: dark by default, light when the system asks for it. */
+/* Arena theme with a trading-desk layout: dark by default, light when the system asks for it. */
 :root {
   --bg: #0a0c11;
-  --bg-glow: #1b2233;
-  --card: #12151e;
-  --tile: #0e1118;
+  --bar: #0d1016;
+  --card: #11141c;
+  --tile: #0d1016;
   --text: #e9ecf2;
   --muted: #8b93a7;
-  --border: #232a3b;
+  --border: #222838;
   --bull: #1fd1a5;
   --bull-deep: #0f8f71;
   --bear: #ff4d5e;
   --bear-deep: #b3182a;
   --star: #ffc53d;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --display: Anton, Impact, sans-serif;
   color-scheme: dark;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     --bg: #eef1f6;
-    --bg-glow: #ffffff;
+    --bar: #ffffff;
     --card: #ffffff;
     --tile: #f4f6fa;
     --text: #121620;
@@ -40,13 +43,16 @@
 
 body {
   margin: 0;
+  background: var(--bg);
   color: var(--text);
-  background: radial-gradient(1200px 500px at 50% -10%, var(--bg-glow), var(--bg) 70%) fixed, var(--bg);
 }
 
 h1,
 h2,
-p {
+h3,
+p,
+dl,
+dd {
   margin: 0;
 }
 
@@ -54,9 +60,13 @@ p {
   color: var(--muted);
 }
 
+.mono {
+  font-family: var(--mono);
+}
+
 .note {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 12.5px;
 }
 
 .bull-text {
@@ -71,55 +81,65 @@ p {
   color: var(--star);
 }
 
-/* Page frame */
-main {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 12px 18px;
-  display: grid;
-  gap: 10px;
-}
-
-.top {
+/* Ticker bar */
+.ticker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px 26px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bar);
 }
 
-.brand {
+.logo {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.logo .mascot-badge {
+  width: 28px;
 }
 
 h1 {
-  font-family: Anton, Impact, sans-serif;
+  font-family: var(--display);
   font-weight: 400;
-  font-size: 28px;
-  letter-spacing: 0.04em;
+  font-size: 24px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
-.brand p {
-  font-size: 13px;
-  font-weight: 600;
+.quotes {
+  display: flex;
+  gap: 26px;
+}
+
+.quotes dt {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.quotes dd {
+  font: 700 15px var(--mono);
 }
 
 .frames {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+  margin-left: auto;
 }
 
 .frames button {
   font: inherit;
   font-weight: 700;
-  font-size: 14px;
-  padding: 6px 14px;
+  font-size: 12px;
+  padding: 4px 11px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: none;
   color: var(--text);
   cursor: pointer;
@@ -137,23 +157,70 @@ h1 {
 .frames small {
   margin-left: 4px;
   font-weight: 500;
-  font-size: 10px;
+  font-size: 9px;
 }
 
-/* Grid: hero on top, then chart, scoreboard and calls. */
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  white-space: pre;
+  padding: 4px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--bar);
+  color: var(--muted);
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+footer:hover {
+  opacity: 1;
+}
+
+footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+footer a:hover {
+  color: var(--bull);
+}
+
+footer svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* Layout: signal and scoreboard on the left, chart in the middle, past calls on the right. */
 .layout {
   display: grid;
   gap: 10px;
+  padding: 10px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "hero" "chart" "score" "calls";
+  grid-template-areas: "side" "chart" "calls";
+}
+
+.side {
+  grid-area: side;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-height: 0;
 }
 
 .panel {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 12px 14px;
   min-width: 0;
+  min-height: 0;
 }
 
 .full {
@@ -165,50 +232,40 @@ h1 {
 }
 
 h2 {
-  font-family: Anton, Impact, sans-serif;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-family: var(--display);
   font-weight: 400;
-  font-size: 18px;
+  font-size: 16px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 8px;
 }
 
-h2 small {
+h2 small,
+h3 small {
   font-family: Inter, system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
   color: var(--muted);
 }
 
-/* Hero: bull vs bear */
-.hero {
-  grid-area: hero;
+/* Signal card */
+.faceoff {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) 120px;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
   align-items: center;
-  gap: 20px;
-  padding: 10px 24px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--bull) 12%, transparent),
-    color-mix(in srgb, var(--card) 60%, transparent) 35%,
-    color-mix(in srgb, var(--card) 60%, transparent) 65%,
-    color-mix(in srgb, var(--bear) 12%, transparent)
-  );
-}
-
-.side {
-  display: flex;
-  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .mascot-badge {
+  display: block;
   width: 100%;
-  max-width: 100px;
   transition: transform 0.3s, opacity 0.3s, filter 0.3s;
 }
 
@@ -241,123 +298,94 @@ h2 small {
 }
 
 /* The side the model leans toward glows and breathes; the other slumps and fades. */
-.hero.up .bear-side .mascot-badge {
+.signal.up .bear-side .mascot-badge {
   transform: scale(0.8) rotate(-10deg);
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
-.hero.down .bull-side .mascot-badge {
+.signal.down .bull-side .mascot-badge {
   transform: scale(0.8) rotate(10deg);
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
-.hero.up .bull-side .mascot-badge,
-.hero.down .bear-side .mascot-badge {
+.signal.up .bull-side .mascot-badge {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--bull) 70%, transparent));
   animation: breathe 2.4s ease-in-out infinite;
 }
 
-.hero.strong.up .bull-side .mascot-badge,
-.hero.strong.down .bear-side .mascot-badge {
+.signal.down .bear-side .mascot-badge {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--bear) 70%, transparent));
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.signal.strong.up .bull-side .mascot-badge {
+  filter: drop-shadow(0 0 20px var(--bull));
   animation-duration: 1.3s;
 }
 
-@keyframes breathe {
-  50% {
-    transform: scale(1.07);
-  }
-}
-
-.hero.up .bull-side .mascot-badge {
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--bull) 60%, transparent));
-}
-
-.hero.down .bear-side .mascot-badge {
-  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--bear) 60%, transparent));
-}
-
-.hero.strong.up .bull-side .mascot-badge {
-  filter: drop-shadow(0 0 32px var(--bull));
-}
-
-.hero.strong.down .bear-side .mascot-badge {
-  filter: drop-shadow(0 0 32px var(--bear));
-}
-
-.mid {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  text-align: center;
-}
-
-.when {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.signal.strong.down .bear-side .mascot-badge {
+  filter: drop-shadow(0 0 20px var(--bear));
+  animation-duration: 1.3s;
 }
 
 .verdict {
-  animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
-  font-family: Anton, Impact, sans-serif;
-  font-size: 56px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 46px;
   line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
 .tug {
   position: relative;
-  width: 100%;
-  height: 32px;
   display: flex;
+  height: 24px;
   border-radius: 999px;
   overflow: hidden;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 800;
   color: #fff;
   text-transform: uppercase;
-  box-shadow: 0 0 0 2px var(--border);
 }
 
-.tug .b {
-  position: relative;
-  overflow: hidden;
-  animation: tug-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  display: flex;
-  align-items: center;
-  padding-left: 16px;
-  white-space: nowrap;
-  background: linear-gradient(90deg, var(--bull-deep), var(--bull));
-}
-
+.tug .b,
 .tug .r {
   position: relative;
   overflow: hidden;
-  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding-right: 16px;
   white-space: nowrap;
+}
+
+.tug .b {
+  padding-left: 10px;
+  background: linear-gradient(90deg, var(--bull-deep), var(--bull));
+  animation: tug-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tug .r {
+  flex: 1;
+  justify-content: flex-end;
+  padding-right: 10px;
   background: linear-gradient(90deg, var(--bear), var(--bear-deep));
 }
 
 .tug .knot {
-  animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 4px;
-  margin-left: -2px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
   background: #fff;
-  box-shadow: 0 0 12px #fff;
+  box-shadow: 0 0 8px #fff;
+  animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Light sweeping across the winner's half, toward the middle. */
-.hero.up .tug .b::after,
-.hero.down .tug .r::after {
+/* Light sweeping across the winner's half, toward the middle, and the marker straining toward the winner. */
+.signal.up .tug .b::after,
+.signal.down .tug .r::after {
   content: "";
   position: absolute;
   top: 0;
@@ -366,21 +394,44 @@ h2 small {
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
 }
 
-.hero.up .tug .b::after {
+.signal.up .tug .b::after {
   animation: sweep-right 2.2s linear infinite;
 }
 
-.hero.down .tug .r::after {
+.signal.down .tug .r::after {
   animation: sweep-left 2.2s linear infinite;
 }
 
-/* The marker keeps straining toward the winner. */
-.hero.up .tug .knot {
+.signal.up .tug .knot {
   animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), strain-right 0.9s ease-in-out 1.2s infinite alternate;
 }
 
-.hero.down .tug .knot {
+.signal.down .tug .knot {
   animation: knot-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), strain-left 0.9s ease-in-out 1.2s infinite alternate;
+}
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0 6px;
+}
+
+.chip {
+  padding: 2px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.08);
+  }
 }
 
 @keyframes tug-in {
@@ -397,13 +448,13 @@ h2 small {
 
 @keyframes strain-right {
   to {
-    transform: translateX(4px);
+    transform: translateX(3px);
   }
 }
 
 @keyframes strain-left {
   to {
-    transform: translateX(-4px);
+    transform: translateX(-3px);
   }
 }
 
@@ -433,38 +484,14 @@ h2 small {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero *,
-  .hero *::after {
+  .signal *,
+  .signal *::after {
     animation: none !important;
   }
 }
 
-.chip {
-  padding: 3px 12px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-/* Chart */
-.chart-panel {
-  grid-area: chart;
-  display: flex;
-  flex-direction: column;
-}
-
-.chart {
-  flex: 1;
-  min-height: 240px;
-}
-
 /* Scoreboard */
 .score {
-  grid-area: score;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -477,57 +504,103 @@ h2 small {
 .tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tile {
-  padding: 8px 12px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--tile);
 }
 
 .label {
   color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.tile .num {
-  font-family: Anton, Impact, sans-serif;
-  font-size: 34px;
-  line-height: 1.15;
-}
-
-.latest {
-  display: grid;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.latest .line {
-  font-size: 14px;
-  font-weight: 600;
+.num {
+  font: 700 22px var(--mono);
 }
 
 .facts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: auto 1fr;
+  gap: 5px 12px;
+  font-size: 12.5px;
 }
 
-.fact {
-  font-family: Anton, Impact, sans-serif;
-  font-size: 28px;
-  line-height: 1.2;
+.facts dt {
+  color: var(--muted);
 }
 
-.facts .note {
-  font-size: 12px;
+.facts dd {
+  font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hitmap h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hits {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+}
+
+.hits span {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bg);
+}
+
+.hits .ok {
+  background: var(--bull);
+}
+
+.hits .no {
+  background: var(--bear);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+/* Chart */
+.chart-panel {
+  grid-area: chart;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart {
+  flex: 1;
+  min-height: 320px;
 }
 
 /* Past calls */
@@ -535,7 +608,6 @@ h2 small {
   grid-area: calls;
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
 
 .scroll {
@@ -547,22 +619,20 @@ h2 small {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  font: 12.5px var(--mono);
 }
 
 th,
 td {
   text-align: left;
-  padding: 5px 4px;
+  padding: 5px 3px;
   border-top: 1px solid var(--border);
   white-space: nowrap;
 }
 
 th {
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  font: 600 11px Inter, system-ui, sans-serif;
 }
 
 thead th {
@@ -572,20 +642,30 @@ thead th {
   border-top: none;
 }
 
-/* Wide screens: a no-scroll dashboard with chart, scoreboard and calls side by side. */
+/* Wide screens: a full-height dashboard with no page scrolling. */
 @media (min-width: 1100px) {
   main {
     height: 100vh;
-    grid-template-rows: auto minmax(0, 1fr);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .layout {
     min-height: 0;
-    grid-template-columns: 380px minmax(0, 1fr) 350px;
+    grid-template-columns: 330px minmax(0, 1fr) 380px;
+    grid-template-areas: "side chart calls";
+  }
+
+  .side {
     grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "hero hero hero"
-      "calls chart score";
+  }
+
+  .side .score {
+    overflow: auto;
+  }
+
+  .chart {
+    min-height: 0;
   }
 
   .scroll {
@@ -609,56 +689,28 @@ thead th {
   }
 }
 
-/* Medium screens: scoreboard and calls share a row under the chart. */
+/* Medium screens: signal and scoreboard beside the chart, past calls below. */
 @media (min-width: 760px) and (max-width: 1099px) {
   .layout {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 320px minmax(0, 1fr);
     grid-template-areas:
-      "hero hero"
-      "chart chart"
-      "calls score";
+      "side chart"
+      "calls calls";
   }
 }
 
-/* Phones: smaller mascots and headline. */
+/* Phones: hide the less important ticker fields. */
 @media (max-width: 640px) {
-  main {
-    padding: 12px;
+  .wide-only {
+    display: none;
   }
 
-  h1 {
-    font-size: 28px;
+  .ticker {
+    gap: 8px 16px;
+    padding: 8px 12px;
   }
 
-  .hero {
-    grid-template-columns: 56px minmax(0, 1fr) 56px;
-    gap: 10px;
-    padding: 14px 12px;
-  }
-
-  .verdict {
-    font-size: 54px;
-  }
-
-  .tug {
-    font-size: 13px;
-    height: 32px;
-  }
-
-  .tug .b {
-    padding-left: 10px;
-  }
-
-  .tug .r {
-    padding-right: 10px;
-  }
-
-  .when {
-    font-size: 11px;
-    letter-spacing: 0.06em;
-  }
-
-  .tile .num {
-    font-size: 34px;
+  .quotes {
+    gap: 16px;
   }
 }
