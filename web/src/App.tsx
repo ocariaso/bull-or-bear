@@ -171,7 +171,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
               {signals.slice(0, 10).map((s) => (
                 <tr key={s.openTime}>
                   <td>
-                    {day(s.openTime)} {clock(s.openTime + INTERVAL_MS[interval])}
+                    {day(s.openTime + INTERVAL_MS[interval])} {clock(s.openTime + INTERVAL_MS[interval])}
                   </td>
                   <td className={s.up ? "bull-text" : "bear-text"}>
                     {s.up ? "Bull" : "Bear"} {pct(s.pct)}
