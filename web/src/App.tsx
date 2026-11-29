@@ -220,7 +220,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
 
         <section className="panel score">
           <h2>
-            Scoreboard <small>share of calls right</small>
+            Scoreboard
           </h2>
           <div className="tiles">
             <div className="tile">
@@ -285,7 +285,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
               <span>now</span>
             </p>
           </div>
-          <p className="note">Tested on 3 years of unseen data</p>
+          <p className="note fine">Tested on 3 years of unseen data</p>
         </section>
       </div>
 
