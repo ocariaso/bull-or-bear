@@ -317,3 +317,32 @@ th {
     max-height: 360px;
   }
 }
+
+.toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.toggle button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed="true"] {
+  background: var(--border);
+  color: var(--text);
+}
+
+.low-row td {
+  opacity: 0.55;
+}

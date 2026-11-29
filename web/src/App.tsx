@@ -13,13 +13,13 @@ const TIME_FRAMES = [
 const TRACK_RECORD_DAYS = 30;
 const REFRESH_DELAY_MS = 10_000;
 
-type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number };
+type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number; high: boolean };
 type Tally = { right: number; total: number };
 
 type State =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; model: Model; candles: Candle[]; latest: Prediction; signals: Signal[]; low: Tally; nextClose: number };
+  | { status: "ready"; model: Model; candles: Candle[]; latest: Prediction; history: Signal[]; signals: Signal[]; low: Tally; nextClose: number };
 
 const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -39,19 +39,18 @@ async function load(interval: string): Promise<State> {
 
   const since = Date.now() - TRACK_RECORD_DAYS * 86_400_000;
   const settled = predictions.filter((p) => p.openTime >= since && p.index + 1 < candles.length);
-  const wasRight = (p: Prediction) => p.pUp > 0.5 === candles[p.index + 1].close > candles[p.index].close;
-  const lowCalls = settled.filter((p) => !p.confident);
-  const low = { right: lowCalls.filter(wasRight).length, total: lowCalls.length };
-  const signals = settled
-    .filter((p) => p.confident)
+  const history = settled
     .map((p) => {
       const move = candles[p.index + 1].close / candles[p.index].close - 1;
       const up = p.pUp > 0.5;
-      return { openTime: p.openTime + step, up, pct: up ? p.pUp : 1 - p.pUp, right: up === move > 0, move };
+      return { openTime: p.openTime + step, up, pct: up ? p.pUp : 1 - p.pUp, right: up === move > 0, move, high: p.confident };
     })
     .reverse();
+  const signals = history.filter((s) => s.high);
+  const lowCalls = history.filter((s) => !s.high);
+  const low = { right: lowCalls.filter((s) => s.right).length, total: lowCalls.length };
 
-  return { status: "ready", model, candles, latest, signals, low, nextClose: candles[last].openTime + 2 * step };
+  return { status: "ready", model, candles, latest, history, signals, low, nextClose: candles[last].openTime + 2 * step };
 }
 
 export default function App() {
@@ -118,7 +117,9 @@ export default function App() {
 }
 
 function Ready({ state, interval, now }: { state: Extract<State, { status: "ready" }>; interval: string; now: number }) {
-  const { model, candles, latest, signals, low, nextClose } = state;
+  const { model, candles, latest, history, signals, low, nextClose } = state;
+  const [showAll, setShowAll] = useState(false);
+  const rows = showAll ? history : signals;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
   const wait = Math.max(nextClose + REFRESH_DELAY_MS - now, 0);
@@ -181,8 +182,16 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
       </section>
 
       <section className="card calls">
-        <h2>High-confidence calls, last {TRACK_RECORD_DAYS} days</h2>
-        {signals.length === 0 ? (
+        <h2>Calls, last {TRACK_RECORD_DAYS} days</h2>
+        <div className="toggle" role="group" aria-label="Which calls to list">
+          <button aria-pressed={!showAll} onClick={() => setShowAll(false)}>
+            High confidence <span className="muted">{signals.length}</span>
+          </button>
+          <button aria-pressed={showAll} onClick={() => setShowAll(true)}>
+            All calls <span className="muted">{history.length}</span>
+          </button>
+        </div>
+        {rows.length === 0 ? (
           <p className="muted small">No calls yet.</p>
         ) : (
           <div className="scroll">
@@ -196,8 +205,8 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
                 </tr>
               </thead>
               <tbody>
-                {signals.map((s) => (
-                  <tr key={s.openTime}>
+                {rows.map((s) => (
+                  <tr key={s.openTime} className={s.high ? "" : "low-row"}>
                     <td>
                       {day(s.openTime + INTERVAL_MS[interval])} {clock(s.openTime + INTERVAL_MS[interval])}
                     </td>
