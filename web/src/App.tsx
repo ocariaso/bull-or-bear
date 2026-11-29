@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchClosedCandles } from "./binance";
+import Chart from "./Chart";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
 
 const SYMBOL = "BTCUSDT";
@@ -109,10 +110,14 @@ export default function App() {
 }
 
 function Ready({ state, interval, now }: { state: Extract<State, { status: "ready" }>; interval: string; now: number }) {
-  const { model, latest, signals, nextClose } = state;
+  const { model, candles, latest, signals, nextClose } = state;
   const up = latest.pUp > 0.5;
   const wait = Math.max(nextClose + REFRESH_DELAY_MS - now, 0);
   const right = signals.filter((s) => s.right).length;
+  const calls = useMemo(() => {
+    const past = signals.map((s) => ({ openTime: s.openTime, up: s.up }));
+    return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
+  }, [signals, latest, nextClose, interval, up]);
 
   return (
     <>
@@ -137,6 +142,11 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
         <p className="muted small">
           Next update in {Math.floor(wait / 60_000)}:{String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}
         </p>
+      </section>
+
+      <section className="card chart-card">
+        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} />
+        <p className="muted small">▲▼ the model's calls on the candle they predicted · live price from Binance</p>
       </section>
 
       <section className="card">

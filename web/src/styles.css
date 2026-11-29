@@ -160,6 +160,16 @@ p {
   background: var(--bear);
 }
 
+.chart-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.chart {
+  height: 320px;
+}
+
 .stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
