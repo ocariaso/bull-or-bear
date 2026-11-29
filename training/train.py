@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,9 @@ HORIZON = 1
 K = 0.25
 CONFIDENT_SHARE = 0.1
 CONFIDENCE_WINDOW = 720
-TEST_START = np.datetime64("2025-01-01")
+TEST_MONTHS = 36
+RECENT_MONTHS = 12
+GATE_COVERAGE = (0.07, 0.13)
 
 
 def features(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
@@ -54,15 +57,23 @@ def rolling_confident(score: np.ndarray) -> np.ndarray:
 
 
 def accuracy(pred_up: np.ndarray, up: np.ndarray) -> dict:
+    if len(up) == 0:
+        return {"acc": None, "ci95": None, "n": 0}
     acc = float((pred_up == up).mean())
     return {"acc": round(acc, 4), "ci95": round(1.96 * np.sqrt(acc * (1 - acc) / len(up)), 4), "n": int(len(up))}
 
 
-def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, train_up_rate: float) -> dict:
+def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, train_up_rate: float,
+             mask: np.ndarray | None = None) -> dict:
+    """Score the model and baselines, optionally on a slice whose confidence cutoffs come from the full history."""
     score = np.abs(p_up - 0.5)
     cutoff = rolling_cutoff(score)
     confident, low = score >= cutoff, score < cutoff
     rev_confident = {h: rolling_confident(np.abs(prev[h]) / vol) for h in prev}
+    if mask is not None:
+        p_up, up, confident, low = p_up[mask], up[mask], confident[mask], low[mask]
+        prev = {h: x[mask] for h, x in prev.items()}
+        rev_confident = {h: m[mask] for h, m in rev_confident.items()}
     return {
         "all": {
             "model": accuracy(p_up > 0.5, up),
@@ -82,7 +93,42 @@ def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, trai
     }
 
 
-def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, trained_through: pd.Timestamp) -> dict:
+def check_gate(m: dict) -> list[str]:
+    """Return the reasons a model fails the release bar, or an empty list if it passes."""
+    problems = []
+    conf, everything = m["confident"], m["all"]
+    rule = max(v["acc"] for k, v in conf.items() if k.startswith("reversal"))
+    if conf["model"]["acc"] - conf["model"]["ci95"] <= rule:
+        problems.append(f"High-confidence accuracy {conf['model']['acc']:.1%} ± {conf['model']['ci95']:.1%} is not clearly above the simple rule ({rule:.1%}).")
+    best = max(v["acc"] for k, v in everything.items() if k != "model")
+    if everything["model"]["acc"] < best - everything["model"]["ci95"]:
+        problems.append(f"Overall accuracy {everything['model']['acc']:.1%} is clearly below the best baseline ({best:.1%}).")
+    if not GATE_COVERAGE[0] <= conf["coverage"] <= GATE_COVERAGE[1]:
+        problems.append(f"High-confidence coverage {conf['coverage']:.1%} is outside {GATE_COVERAGE[0]:.0%}–{GATE_COVERAGE[1]:.0%}.")
+    return problems
+
+
+def summary(m: dict, recent: dict, interval: str, period: str, problems: list[str]) -> str:
+    conf, low, everything = m["confident"], m["low_confidence"], m["all"]
+    recent_rule = max(v["acc"] for k, v in recent["confident"].items() if k.startswith("reversal"))
+    recent_acc = recent["confident"]["model"]
+    rule = max(v["acc"] for k, v in conf.items() if k.startswith("reversal"))
+    best = max(v["acc"] for k, v in everything.items() if k != "model")
+    rows = [
+        f"## {interval} model check: {'PASS' if not problems else 'FAIL'}",
+        f"Tested on {period}, data the model never saw.",
+        "",
+        "| | Model | Best simple rule |",
+        "|---|---|---|",
+        f"| High confidence ({conf['coverage']:.1%} of hours) | {conf['model']['acc']:.1%} ± {conf['model']['ci95']:.1%} | {rule:.1%} |",
+        f"| Low confidence | {low['model']['acc']:.1%} ± {low['model']['ci95']:.1%} | |",
+        f"| All hours | {everything['model']['acc']:.1%} ± {everything['model']['ci95']:.1%} | {best:.1%} |",
+        f"| Early warning: high confidence, last {RECENT_MONTHS} months | {recent_acc['acc']:.1%} ± {recent_acc['ci95']:.1%} | {recent_rule:.1%} |",
+    ]
+    return "\n".join(rows + ([""] + [f"- {p}" for p in problems] if problems else [])) + "\n"
+
+
+def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, period: str, trained_through: pd.Timestamp) -> dict:
     """Convert the fitted trees and the settings the browser needs into plain JSON."""
     trees = []
     for (tree,) in model._predictors:
@@ -100,7 +146,7 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
         "confident_share": CONFIDENT_SHARE,
         "trained_through": trained_through.isoformat() + "Z",
         "tested": {
-            "period": f"{TEST_START.astype(str)} to {trained_through.date()}",
+            "period": period,
             "coverage": tested["confident"]["coverage"],
             "confident_accuracy": tested["confident"]["model"]["acc"],
             "confident_ci95": tested["confident"]["model"]["ci95"],
@@ -156,6 +202,8 @@ def main() -> None:
     parser.add_argument("--interval", default="1h")
     parser.add_argument("--walk-forward", action="store_true", help="Report yearly walk-forward results before the test period.")
     parser.add_argument("--export", action="store_true", help="Retrain on all data and export the model and a parity fixture as JSON.")
+    parser.add_argument("--gate", action="store_true", help="Exit with an error, without exporting, if the model misses the release bar.")
+    parser.add_argument("--summary", type=Path, help="Write a Markdown summary of the test to this file.")
     args = parser.parse_args()
 
     df = pd.read_parquet(DATA / f"btcusdt_{args.interval}.parquet")
@@ -173,12 +221,13 @@ def main() -> None:
     start = df["open_time"].dt.tz_localize(None).to_numpy()[ids]
     label_end = df["open_time"].dt.tz_localize(None).to_numpy()[ids + HORIZON]
     clear = np.abs(ret) >= K * vol * np.sqrt(HORIZON)
+    test_start = (pd.Timestamp(label_end[-1]) - pd.DateOffset(months=TEST_MONTHS)).normalize().to_datetime64()
 
     if args.walk_forward:
         for year in range(2020, 2025):
             tr = (label_end < np.datetime64(f"{year}-01-01")) & clear
             te = (start >= np.datetime64(f"{year}-01-01")) & (start < np.datetime64(f"{year + 1}-01-01"))
-            te &= label_end < TEST_START
+            te &= label_end < test_start
             p = build_model().fit(X[tr], up[tr]).predict_proba(X[te])[:, 1]
             m = evaluate(p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], up[tr].mean())
             print(year, json.dumps({"all": m["all"]["model"]["acc"], "reversal_1": m["all"]["reversal_1"]["acc"],
@@ -186,26 +235,34 @@ def main() -> None:
                                     "reversal_1_biggest": m["confident"]["reversal_1_biggest_moves"]["acc"]}))
         return
 
-    tr = (label_end < TEST_START) & clear
-    te = start >= TEST_START
+    tr = (label_end < test_start) & clear
+    te = start >= test_start
     model = build_model().fit(X[tr], up[tr])
     p = model.predict_proba(X[te])[:, 1]
 
+    test_args = (p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], up[tr].mean())
+    recent_start = (pd.Timestamp(label_end[-1]) - pd.DateOffset(months=RECENT_MONTHS)).normalize().to_datetime64()
     years = pd.DatetimeIndex(start[te]).year.to_numpy()
-    metrics = {"test": evaluate(p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], up[tr].mean())}
+    metrics = {"test": evaluate(*test_args), "recent": evaluate(*test_args, mask=start[te] >= recent_start)}
     for year in np.unique(years):
-        m = years == year
-        metrics[str(year)] = evaluate(p[m], up[te][m], {h: x[te][m] for h, x in prev.items()}, vol[te][m], up[tr].mean())
+        metrics[str(year)] = evaluate(*test_args, mask=years == year)
 
     out = DATA / "models" / args.interval
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics_test.json").write_text(json.dumps(metrics, indent=2))
     print(f"train {tr.sum()}  test {te.sum()} ({pd.Timestamp(start[te][0])} → {pd.Timestamp(start[te][-1])})")
-    print(json.dumps(metrics["test"], indent=2))
+    period = f"{pd.Timestamp(start[te][0]).date()} to {pd.Timestamp(start[te][-1]).date()}"
+    problems = check_gate(metrics["test"])
+    report = summary(metrics["test"], metrics["recent"], args.interval, period, problems)
+    print(report)
+    if args.summary:
+        args.summary.write_text(report)
+    if args.gate and problems:
+        sys.exit(1)
 
     if args.export:
         model = build_model().fit(X[clear], up[clear])
-        exported = export_model(model, args.interval, metrics["test"], pd.Timestamp(label_end[clear][-1]))
+        exported = export_model(model, args.interval, metrics["test"], period, pd.Timestamp(label_end[clear][-1]))
         check_export(exported, model, X)
         (WEB / "public" / "models").mkdir(parents=True, exist_ok=True)
         (WEB / "public" / "models" / f"{args.interval}.json").write_text(json.dumps(exported, separators=(",", ":")))

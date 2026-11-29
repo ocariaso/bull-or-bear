@@ -1,0 +1,83 @@
+name: Retrain 1h model
+
+on:
+  schedule:
+    - cron: "30 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency: retrain
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Restore the Binance archive
+        uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: binance-archive-${{ github.run_id }}
+          restore-keys: binance-archive-
+
+      - name: Download new candles
+        run: uv run --project training python training/download.py
+
+      - name: Test, gate and export the model
+        run: uv run --project training python training/train.py --gate --export --summary "$RUNNER_TEMP/summary.md"
+
+      - name: Check the web app against the new model
+        working-directory: web
+        run: npm ci && npm run build
+
+      - name: Publish to master and sync development
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/public/models web/src/predict.fixture.*.json
+          if git diff --cached --quiet; then
+            echo "Model unchanged, nothing to publish."
+            exit 0
+          fi
+          through=$(jq -r .trained_through web/public/models/1h.json | cut -dT -f1)
+          git commit -m "Retrain 1h model on data through $through."
+          git push origin master
+          git fetch origin development
+          git checkout -B development origin/development
+          if ! git merge --no-edit -m "Sync the retrained 1h model from master." master; then
+            git merge --abort
+            echo "The new model is live on master, but merging master into development conflicted. Merge it by hand." >> "$RUNNER_TEMP/summary.md"
+            exit 1
+          fi
+          git push origin development
+
+      - name: Report a failed run as an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="$RUNNER_TEMP/issue.md"
+          { cat "$RUNNER_TEMP/summary.md" 2>/dev/null; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; } > "$body"
+          title="Weekly 1h retraining failed"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi
