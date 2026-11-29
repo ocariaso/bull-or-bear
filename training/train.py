@@ -17,6 +17,7 @@ K = 0.25
 CONFIDENT_SHARE = 0.1
 CONFIDENCE_DAYS = 30
 TEST_MONTHS = 36
+HISTORY_DAYS = 365
 RECENT_MONTHS = 12
 GATE_COVERAGE = (0.07, 0.13)
 # 30m and 4h also learn from 1h candles with a smaller model, which tested better than training alone.
@@ -141,6 +142,30 @@ def summary(m: dict, recent: dict, interval: str, period: str, problems: list[st
     return "\n".join(rows + ([""] + [f"- {p}" for p in problems] if problems else [])) + "\n"
 
 
+def tested_block(m: dict, period: str) -> dict:
+    """The test results the app shows for a model."""
+    return {
+        "period": period,
+        "coverage": m["confident"]["coverage"],
+        "confident_accuracy": m["confident"]["model"]["acc"],
+        "confident_ci95": m["confident"]["model"]["ci95"],
+        "low_confidence_accuracy": m["low_confidence"]["model"]["acc"],
+        "low_confidence_ci95": m["low_confidence"]["model"]["ci95"],
+        "baseline_accuracy": max(v["acc"] for k, v in m["confident"].items() if k.startswith("reversal")),
+    }
+
+
+def record_history(interval: str, data_through: pd.Timestamp, tested: dict, problems: list[str]) -> None:
+    """Add this release check to the model history the app shows, one entry per data day."""
+    path = WEB / "public" / "models" / "history.json"
+    history = json.loads(path.read_text()) if path.exists() else {}
+    day = str(data_through.date())
+    entries = [e for e in history.get(interval, []) if e["data_through"] != day]
+    entries.append({"data_through": day, "passed": not problems, "problems": problems} | tested)
+    history[interval] = sorted(entries, key=lambda e: e["data_through"])[-HISTORY_DAYS:]
+    path.write_text(json.dumps(history, indent=1) + "\n")
+
+
 def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, period: str, trained_through: pd.Timestamp,
                  pool_index: int | None = None) -> dict:
     """Convert the fitted trees and the settings the browser needs into plain JSON."""
@@ -159,15 +184,7 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
         "confidence_window": confidence_window(interval),
         "confident_share": CONFIDENT_SHARE,
         "trained_through": trained_through.isoformat() + "Z",
-        "tested": {
-            "period": period,
-            "coverage": tested["confident"]["coverage"],
-            "confident_accuracy": tested["confident"]["model"]["acc"],
-            "confident_ci95": tested["confident"]["model"]["ci95"],
-            "low_confidence_accuracy": tested["low_confidence"]["model"]["acc"],
-            "low_confidence_ci95": tested["low_confidence"]["model"]["ci95"],
-            "baseline_accuracy": max(v["acc"] for k, v in tested["confident"].items() if k.startswith("reversal")),
-        },
+        "tested": tested_block(tested, period),
         "baseline": float(model._baseline_prediction.ravel()[0]),
         "trees": trees,
     } | ({"pool_index": pool_index} if pool_index is not None else {})
@@ -302,8 +319,10 @@ def main() -> None:
     print(report)
     if args.summary:
         args.summary.write_text(report)
-    if args.gate and problems:
-        sys.exit(1)
+    if args.gate:
+        record_history(args.interval, pd.Timestamp(label_end[-1]), tested_block(metrics["test"], period), problems)
+        if problems:
+            sys.exit(1)
 
     if args.export:
         Xa, ya = training_rows()

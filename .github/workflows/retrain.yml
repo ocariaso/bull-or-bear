@@ -71,9 +71,12 @@ jobs:
           for iv in $INTERVALS; do
             case " ${{ steps.train.outputs.failed }} " in *" $iv "*) ;; *) passed="${passed:+$passed and }$iv" ;; esac
           done
-          through=$(jq -r .trained_through web/public/models/1h.json | cut -dT -f1)
-          case "$passed" in *" and "*) noun=models ;; *) noun=model ;; esac
-          git commit -m "Retrain the $passed $noun on data through $through."
+          through=$(jq -r '[.[][-1].data_through] | max' web/public/models/history.json)
+          case "$passed" in
+            "") git commit -m "Record the failed model checks on data through $through." ;;
+            *" and "*) git commit -m "Retrain the $passed models on data through $through." ;;
+            *) git commit -m "Retrain the $passed model on data through $through." ;;
+          esac
           git push origin master
           git fetch origin development
           git checkout -B development origin/development

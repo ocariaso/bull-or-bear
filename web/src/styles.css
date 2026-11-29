@@ -998,6 +998,222 @@ thead th {
   color: var(--muted);
 }
 
+.history {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history h3 {
+  margin: 0;
+  font: 400 15px var(--display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.history-frames {
+  display: flex;
+  gap: 4px;
+}
+
+.history-frames button {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: 700 11px var(--mono);
+  cursor: pointer;
+}
+
+.history-frames button.on {
+  border-color: var(--star);
+  color: var(--star);
+}
+
+.history p {
+  margin: 0;
+}
+
+.history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.history-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+  white-space: nowrap;
+}
+
+.history-legend .key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.history-legend .strong {
+  background: var(--star);
+}
+
+.history-legend .rule {
+  background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px);
+}
+
+.history-legend .failed {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bear);
+  border-radius: 50%;
+}
+
+.history-chart {
+  width: 100%;
+  height: auto;
+}
+
+.history-chart .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.history-chart .axis {
+  fill: var(--muted);
+  font: 10.5px var(--mono);
+}
+
+.history-chart .band {
+  fill: color-mix(in srgb, var(--star) 14%, transparent);
+}
+
+.history-chart .strong-line {
+  fill: none;
+  stroke: var(--star);
+  stroke-width: 2;
+}
+
+.history-chart .rule-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.history-chart .ci {
+  stroke: var(--star);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.history-chart .dot {
+  fill: var(--star);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.history-chart .dot.failed {
+  fill: var(--card);
+  stroke: var(--bear);
+}
+
+.history-chart .rule-dot {
+  fill: var(--muted);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.history-chart .hit {
+  fill: transparent;
+}
+
+.history-readout {
+  font: 12px var(--mono);
+  white-space: normal;
+}
+
+/* Toast for a returning visitor when this time frame's model was retrained. */
+.model-update {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--star);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px;
+  animation: toast-in 0.35s ease-out;
+}
+
+.model-update p {
+  margin: 0;
+}
+
+.model-update .star {
+  color: var(--star);
+}
+
+.model-update dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 0;
+  font: 12px var(--mono);
+}
+
+.model-update dt {
+  color: var(--muted);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.model-update dd {
+  margin: 0;
+}
+
+.model-update button {
+  justify-self: end;
+  padding: 3px 12px;
+  border: 1px solid var(--star);
+  border-radius: 999px;
+  background: none;
+  color: var(--star);
+  font: 700 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-update {
+    animation: none;
+  }
+}
+
 /* Wide screens: a full-height dashboard with no page scrolling. */
 @media (min-width: 1100px) {
   main {

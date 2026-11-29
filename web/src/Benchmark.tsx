@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ModelHistory from "./ModelHistory";
 import type { Model } from "./predict";
 
 export type BenchmarkFrame = { id: string; ready: boolean };
@@ -98,6 +99,7 @@ export default function Benchmark({ frames, onClose }: { frames: BenchmarkFrame[
           <dt>Weak calls</dt>
           <dd>All other calls. A coin flip is 50%.</dd>
         </dl>
+        <ModelHistory frames={frames.filter((f) => f.ready).map((f) => f.id)} />
         <p className="fine muted">Updated automatically whenever a model is retrained.</p>
       </section>
     </div>
