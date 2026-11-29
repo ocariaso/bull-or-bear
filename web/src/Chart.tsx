@@ -58,10 +58,12 @@ type Props = {
   focus?: Focus;
   onTick?: (tick: Tick) => void;
   tip?: (openTime: number) => TipContent | null;
+  /** The candle whose call is being explained; the chart marks it and scrolls to it if it's off-screen. */
+  picked?: number;
   onSelect?: (openTime: number) => void;
 };
 
-export default function Chart({ symbol, interval, candles, calls, focus, onTick, tip, onSelect }: Props) {
+export default function Chart({ symbol, interval, candles, calls, focus, onTick, tip, onSelect, picked }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const tickHandler = useRef(onTick);
   tickHandler.current = onTick;
@@ -126,8 +128,18 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
       shape: call.up ? "arrowUp" : "arrowDown",
     }));
     if (focus) all.push({ time: toTime(focus.to), position: "aboveBar", color: focusColor, shape: "circle", text: focus.label });
+    if (picked !== undefined) all.push({ time: toTime(picked), position: "belowBar", color: focusColor, shape: "arrowUp", text: "this call" });
     markers.current!.setMarkers(all.sort((a, b) => (a.time as number) - (b.time as number)));
-  }, [calls, focus]);
+  }, [calls, focus, picked]);
+
+  useEffect(() => {
+    if (picked === undefined) return;
+    const index = candles.findIndex((k) => k.openTime === picked);
+    const range = chart.current!.timeScale().getVisibleLogicalRange();
+    if (index < 0 || !range || (index > range.from + 2 && index < range.to - 2)) return;
+    const width = range.to - range.from;
+    chart.current!.timeScale().setVisibleLogicalRange({ from: index - width / 2, to: index + width / 2 });
+  }, [picked, candles]);
 
   useEffect(() => {
     let ws: WebSocket;

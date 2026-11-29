@@ -805,6 +805,23 @@ h3 small {
 }
 
 /* Past calls */
+.calls tbody tr {
+  cursor: pointer;
+}
+
+.calls tbody tr:hover td {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.calls tbody tr.picked-row td {
+  background: color-mix(in srgb, var(--star) 14%, transparent);
+}
+
+.calls tbody tr:focus-visible {
+  outline: 2px solid var(--star);
+  outline-offset: -2px;
+}
+
 .calls {
   grid-area: calls;
   display: flex;

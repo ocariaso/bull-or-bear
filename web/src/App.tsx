@@ -417,7 +417,7 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
             </p>
           </div>
         )}
-        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} focus={focus} onTick={onTick} tip={tip} onSelect={select} />
+        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} focus={focus} onTick={onTick} tip={tip} onSelect={select} picked={selected ?? undefined} />
       </section>
 
       <section className="panel calls">
@@ -442,7 +442,14 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               </thead>
               <tbody>
                 {history.map((s) => (
-                  <tr key={s.openTime}>
+                  <tr
+                    key={s.openTime}
+                    className={s.openTime === selected ? "picked-row" : ""}
+                    tabIndex={0}
+                    title={`${action} to see why`}
+                    onClick={() => select(s.openTime)}
+                    onKeyDown={(e) => e.key === "Enter" && select(s.openTime)}
+                  >
                     <td>
                       {day(s.openTime)} {span(s.openTime, s.openTime + INTERVAL_MS[interval])}
                     </td>
