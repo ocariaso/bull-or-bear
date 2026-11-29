@@ -75,9 +75,9 @@ p {
 main {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 16px 20px;
+  padding: 12px 18px;
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 
 .top {
@@ -98,7 +98,7 @@ main {
 h1 {
   font-family: Anton, Impact, sans-serif;
   font-weight: 400;
-  font-size: 34px;
+  font-size: 28px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -148,7 +148,7 @@ footer {
 /* Grid: hero on top, then chart, scoreboard and calls. */
 .layout {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "hero" "chart" "score" "calls";
 }
@@ -156,8 +156,8 @@ footer {
 .panel {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 16px;
+  border-radius: 14px;
+  padding: 12px 14px;
   min-width: 0;
 }
 
@@ -172,10 +172,10 @@ footer {
 h2 {
   font-family: Anton, Impact, sans-serif;
   font-weight: 400;
-  font-size: 20px;
+  font-size: 18px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 h2 small {
@@ -191,10 +191,10 @@ h2 small {
 .hero {
   grid-area: hero;
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr) 160px;
+  grid-template-columns: 120px minmax(0, 1fr) 120px;
   align-items: center;
   gap: 20px;
-  padding: 18px 28px;
+  padding: 10px 24px;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: linear-gradient(
@@ -213,7 +213,7 @@ h2 small {
 
 .mascot-badge {
   width: 100%;
-  max-width: 140px;
+  max-width: 100px;
   transition: transform 0.3s, opacity 0.3s, filter 0.3s;
 }
 
@@ -291,7 +291,7 @@ h2 small {
 .mid {
   display: grid;
   justify-items: center;
-  gap: 10px;
+  gap: 6px;
   text-align: center;
 }
 
@@ -306,7 +306,7 @@ h2 small {
 .verdict {
   animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
   font-family: Anton, Impact, sans-serif;
-  font-size: 76px;
+  font-size: 56px;
   line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -315,11 +315,11 @@ h2 small {
 .tug {
   position: relative;
   width: 100%;
-  height: 38px;
+  height: 32px;
   display: flex;
   border-radius: 999px;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   color: #fff;
   text-transform: uppercase;
@@ -445,11 +445,11 @@ h2 small {
 }
 
 .chip {
-  padding: 5px 14px;
+  padding: 3px 12px;
   border: 1px solid currentColor;
   border-radius: 999px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -464,14 +464,14 @@ h2 small {
 
 .chart {
   flex: 1;
-  min-height: 320px;
+  min-height: 240px;
 }
 
 /* Scoreboard */
 .score {
   grid-area: score;
   display: grid;
-  gap: 12px;
+  gap: 10px;
   align-content: start;
 }
 
@@ -486,13 +486,13 @@ h2 small {
 }
 
 .tile {
-  padding: 12px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--tile);
 }
 
-.tile .label {
+.label {
   color: var(--muted);
   font-size: 11px;
   white-space: nowrap;
@@ -503,8 +503,36 @@ h2 small {
 
 .tile .num {
   font-family: Anton, Impact, sans-serif;
-  font-size: 42px;
+  font-size: 34px;
   line-height: 1.15;
+}
+
+.latest {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.latest .line {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fact {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.facts .note {
+  font-size: 12px;
 }
 
 /* Past calls */
@@ -531,7 +559,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 7px 4px;
+  padding: 5px 4px;
   border-top: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -571,8 +599,8 @@ thead th {
   }
 }
 
-/* Short wide screens: let the page scroll instead of squeezing the panels. */
-@media (min-width: 1100px) and (max-height: 760px) {
+/* Very short wide screens: let the page scroll instead of squeezing the panels. */
+@media (min-width: 1100px) and (max-height: 600px) {
   main {
     height: auto;
   }

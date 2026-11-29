@@ -24,7 +24,7 @@ export type Model = {
   trees: Tree[];
 };
 
-export type Prediction = { index: number; openTime: number; pUp: number; confident: boolean };
+export type Prediction = { index: number; openTime: number; pUp: number; confident: boolean; cutoff: number };
 
 export const INTERVAL_MS: Record<string, number> = { "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000 };
 
@@ -87,21 +87,22 @@ export function predictUp(row: number[], m: Model): number {
   return 1 / (1 + Math.exp(-raw));
 }
 
-/** Flags scores in the top share of the previous window, using pandas' linear-interpolation quantile. */
-export function confidentFlags(scores: number[], window: number, share: number): boolean[] {
+/** Returns the score needed to be in the top share of the previous window, using pandas' linear-interpolation quantile. */
+export function cutoffs(scores: number[], window: number, share: number): number[] {
   const pos = (window - 1) * (1 - share);
   const lo = Math.floor(pos);
   const hi = Math.ceil(pos);
-  return scores.map((s, k) => {
-    if (k < window) return false;
+  return scores.map((_, k) => {
+    if (k < window) return NaN;
     const w = scores.slice(k - window, k).sort((a, b) => a - b);
-    return s >= w[lo] + (w[hi] - w[lo]) * (pos - lo);
+    return w[lo] + (w[hi] - w[lo]) * (pos - lo);
   });
 }
 
 export function analyze(candles: Candle[], m: Model): Prediction[] {
   const { rows, ids } = features(candles, m);
   const pUp = rows.map((r) => predictUp(r, m));
-  const confident = confidentFlags(pUp.map((p) => Math.abs(p - 0.5)), m.confidence_window, m.confident_share);
-  return ids.map((index, k) => ({ index, openTime: candles[index].openTime, pUp: pUp[k], confident: confident[k] }));
+  const scores = pUp.map((p) => Math.abs(p - 0.5));
+  const cut = cutoffs(scores, m.confidence_window, m.confident_share);
+  return ids.map((index, k) => ({ index, openTime: candles[index].openTime, pUp: pUp[k], confident: scores[k] >= cut[k], cutoff: cut[k] }));
 }

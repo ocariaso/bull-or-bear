@@ -137,6 +137,9 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
     return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
   }, [signals, latest, nextClose, interval, up]);
   const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
+  const lastStrong = signals[0];
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const strongToday = signals.filter((s) => s.openTime >= midnight).length + (high ? 1 : 0);
   const countdown = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
 
   return (
@@ -193,6 +196,34 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
           </div>
         </div>
         <p className="note">A coin flip is 50%. Tested on 3 years of past data.</p>
+        <div className="latest">
+          <p className="label">Latest strong signal</p>
+          {lastStrong ? (
+            <p className="line">
+              <span className={lastStrong.up ? "bull-text" : "bear-text"}>
+                {lastStrong.up ? "Bull" : "Bear"} {pct(lastStrong.pct)}
+              </span>{" "}
+              <span className="star">★</span> · {day(lastStrong.openTime)}{" "}
+              {span(lastStrong.openTime, lastStrong.openTime + INTERVAL_MS[interval])} ·{" "}
+              <span className={lastStrong.right ? "bull-text" : "bear-text"}>{lastStrong.right ? "✓ Right" : "✗ Wrong"}</span>{" "}
+              <span className="muted">({(lastStrong.move > 0 ? "+" : "") + pct(lastStrong.move, 2)})</span>
+            </p>
+          ) : (
+            <p className="note">None in the last {TRACK_RECORD_DAYS} days.</p>
+          )}
+          <div className="facts">
+            <div>
+              <p className="label">Strong today</p>
+              <p className="fact">{strongToday}</p>
+              <p className="note">usually ~{(signals.length / TRACK_RECORD_DAYS).toFixed(1)} a day</p>
+            </div>
+            <div>
+              <p className="label">Strong bar</p>
+              <p className="fact">{Number.isNaN(latest.cutoff) ? "–" : `${pct(0.5 + latest.cutoff)}+`}</p>
+              <p className="note">how sure the model must be</p>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="panel calls">
