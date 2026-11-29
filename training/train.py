@@ -44,10 +44,13 @@ def build_model() -> HistGradientBoostingClassifier:
                                           l2_regularization=1.0, early_stopping=False, random_state=0)
 
 
+def rolling_cutoff(score: np.ndarray) -> np.ndarray:
+    """Return the score needed to be in the top share of the previous window, using only past values."""
+    return pd.Series(score).shift(1).rolling(CONFIDENCE_WINDOW).quantile(1 - CONFIDENT_SHARE).to_numpy()
+
+
 def rolling_confident(score: np.ndarray) -> np.ndarray:
-    """Mark predictions in the top share of the previous window's scores, using only past values."""
-    cutoff = pd.Series(score).shift(1).rolling(CONFIDENCE_WINDOW).quantile(1 - CONFIDENT_SHARE).to_numpy()
-    return score >= cutoff
+    return score >= rolling_cutoff(score)
 
 
 def accuracy(pred_up: np.ndarray, up: np.ndarray) -> dict:
@@ -56,7 +59,9 @@ def accuracy(pred_up: np.ndarray, up: np.ndarray) -> dict:
 
 
 def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, train_up_rate: float) -> dict:
-    confident = rolling_confident(np.abs(p_up - 0.5))
+    score = np.abs(p_up - 0.5)
+    cutoff = rolling_cutoff(score)
+    confident, low = score >= cutoff, score < cutoff
     rev_confident = {h: rolling_confident(np.abs(prev[h]) / vol) for h in prev}
     return {
         "all": {
@@ -69,6 +74,10 @@ def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, trai
             "coverage": round(float(confident.mean()), 4),
             "model": accuracy(p_up[confident] > 0.5, up[confident]),
             **{f"reversal_{h}_biggest_moves": accuracy(prev[h][m] <= 0, up[m]) for h, m in rev_confident.items()},
+        },
+        "low_confidence": {
+            "coverage": round(float(low.mean()), 4),
+            "model": accuracy(p_up[low] > 0.5, up[low]),
         },
     }
 
@@ -95,6 +104,8 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
             "coverage": tested["confident"]["coverage"],
             "confident_accuracy": tested["confident"]["model"]["acc"],
             "confident_ci95": tested["confident"]["model"]["ci95"],
+            "low_confidence_accuracy": tested["low_confidence"]["model"]["acc"],
+            "low_confidence_ci95": tested["low_confidence"]["model"]["ci95"],
             "baseline_accuracy": max(v["acc"] for k, v in tested["confident"].items() if k.startswith("reversal")),
         },
         "baseline": float(model._baseline_prediction.ravel()[0]),

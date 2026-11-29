@@ -6,7 +6,6 @@
   --border: #e3e6eb;
   --bull: #089981;
   --bear: #e5484d;
-  --none: #9ca3af;
   color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -20,7 +19,6 @@
     --border: #2a2f38;
     --bull: #26a69a;
     --bear: #ef5350;
-    --none: #7b8391;
     color-scheme: dark;
   }
 }
@@ -161,9 +159,21 @@ footer {
   color: var(--bear);
 }
 
-.call.none {
-  color: var(--none);
-  font-size: 30px;
+.prediction.low .call,
+.prediction.low .meter {
+  opacity: 0.55;
+}
+
+.badge {
+  justify-self: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--muted);
 }
 
 .meter {

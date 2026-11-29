@@ -11,7 +11,15 @@ export type Model = {
   confidence_window: number;
   confident_share: number;
   trained_through: string;
-  tested: { period: string; coverage: number; confident_accuracy: number; confident_ci95: number; baseline_accuracy: number };
+  tested: {
+    period: string;
+    coverage: number;
+    confident_accuracy: number;
+    confident_ci95: number;
+    low_confidence_accuracy: number;
+    low_confidence_ci95: number;
+    baseline_accuracy: number;
+  };
   baseline: number;
   trees: Tree[];
 };
