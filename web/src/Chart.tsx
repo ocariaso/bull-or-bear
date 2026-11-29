@@ -5,14 +5,17 @@ import {
   type IChartApi,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
+  type SeriesMarker,
   type Time,
   createChart,
   createSeriesMarkers,
 } from "lightweight-charts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Candle } from "./predict";
 
 export type Call = { openTime: number; up: boolean };
+export type Focus = { from: number; to: number; label: string };
+export type TipContent = { title: string; lines: { text: string; tone?: "bull" | "bear" | "muted" }[] };
 export type Tick = { openTime: number; open: number; high: number; low: number; close: number };
 
 const STREAMS = ["wss://data-stream.binance.vision/ws", "wss://stream.binance.com:9443/ws"];
@@ -33,31 +36,62 @@ function themeOptions() {
       rightPriceScale: { borderColor: v("--border") },
       timeScale: { borderColor: v("--border") },
     },
-    series: { upColor: v("--bull"), downColor: v("--bear"), wickUpColor: v("--bull"), wickDownColor: v("--bear") },
+    series: {
+      upColor: v("--bull"),
+      downColor: v("--bear"),
+      wickUpColor: v("--bull"),
+      wickDownColor: v("--bear"),
+      borderUpColor: v("--bull"),
+      borderDownColor: v("--bear"),
+    },
     bull: v("--bull"),
     bear: v("--bear"),
+    focus: v("--star"),
   };
 }
 
-type Props = { symbol: string; interval: string; candles: Candle[]; calls: Call[]; onTick?: (tick: Tick) => void };
+type Props = {
+  symbol: string;
+  interval: string;
+  candles: Candle[];
+  calls: Call[];
+  focus?: Focus;
+  onTick?: (tick: Tick) => void;
+  tip?: (openTime: number) => TipContent | null;
+  onSelect?: (openTime: number) => void;
+};
 
-export default function Chart({ symbol, interval, candles, calls, onTick }: Props) {
+export default function Chart({ symbol, interval, candles, calls, focus, onTick, tip, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const tickHandler = useRef(onTick);
   tickHandler.current = onTick;
   const chart = useRef<IChartApi>(null);
   const series = useRef<ISeriesApi<"Candlestick">>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time>>(null);
+  const openTimes = useRef(new Map<Time, number>());
+  const selectHandler = useRef(onSelect);
+  selectHandler.current = onSelect;
+  const [hover, setHover] = useState<{ openTime: number; x: number; y: number; width: number } | null>(null);
 
   useEffect(() => {
     const theme = themeOptions();
     const c = createChart(container.current!, {
       ...theme.chart,
       autoSize: true,
+      // Let vertical swipes on phones scroll the page instead of being captured by the chart.
+      handleScroll: { vertTouchDrag: false },
       timeScale: { ...theme.chart.timeScale, timeVisible: true, secondsVisible: false },
     });
-    const s = c.addSeries(CandlestickSeries, { ...theme.series, borderVisible: false });
+    const s = c.addSeries(CandlestickSeries, { ...theme.series, borderVisible: true });
     chart.current = c;
+    c.subscribeCrosshairMove((param) => {
+      const openTime = param.time === undefined ? undefined : openTimes.current.get(param.time);
+      setHover(openTime === undefined || !param.point ? null : { openTime, x: param.point.x, y: param.point.y, width: c.paneSize().width });
+    });
+    c.subscribeClick((param) => {
+      const openTime = param.time === undefined ? undefined : openTimes.current.get(param.time);
+      if (openTime !== undefined) selectHandler.current?.(openTime);
+    });
     series.current = s;
     markers.current = createSeriesMarkers(s);
 
@@ -76,23 +110,24 @@ export default function Chart({ symbol, interval, candles, calls, onTick }: Prop
 
   useEffect(() => {
     const first = series.current!.data().length === 0;
-    series.current!.setData(candles.map(toBar));
+    openTimes.current = new Map(candles.map((k) => [toTime(k.openTime), k.openTime]));
+    const color = themeOptions().focus;
+    const inFocus = (k: Candle) => focus !== undefined && k.openTime >= focus.from && k.openTime <= focus.to;
+    series.current!.setData(candles.map((k) => (inFocus(k) ? { ...toBar(k), borderColor: color, wickColor: color } : toBar(k))));
     if (first) chart.current!.timeScale().setVisibleLogicalRange({ from: candles.length - VISIBLE_CANDLES, to: candles.length + 2 });
-  }, [candles]);
+  }, [candles, focus]);
 
   useEffect(() => {
-    const { bull, bear } = themeOptions();
-    markers.current!.setMarkers(
-      [...calls]
-        .sort((a, b) => a.openTime - b.openTime)
-        .map((call) => ({
-          time: toTime(call.openTime),
-          position: call.up ? "belowBar" : "aboveBar",
-          color: call.up ? bull : bear,
-          shape: call.up ? "arrowUp" : "arrowDown",
-        })),
-    );
-  }, [calls]);
+    const { bull, bear, focus: focusColor } = themeOptions();
+    const all: SeriesMarker<Time>[] = calls.map((call) => ({
+      time: toTime(call.openTime),
+      position: call.up ? "belowBar" : "aboveBar",
+      color: call.up ? bull : bear,
+      shape: call.up ? "arrowUp" : "arrowDown",
+    }));
+    if (focus) all.push({ time: toTime(focus.to), position: "aboveBar", color: focusColor, shape: "circle", text: focus.label });
+    markers.current!.setMarkers(all.sort((a, b) => (a.time as number) - (b.time as number)));
+  }, [calls, focus]);
 
   useEffect(() => {
     let ws: WebSocket;
@@ -107,6 +142,7 @@ export default function Chart({ symbol, interval, candles, calls, onTick }: Prop
         tickHandler.current?.({ openTime: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c });
         try {
           series.current?.update({ time: toTime(k.t), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
+          openTimes.current.set(toTime(k.t), k.t);
         } catch {
           // Ignore updates older than the last bar, which can arrive right after a refresh.
         }
@@ -125,5 +161,20 @@ export default function Chart({ symbol, interval, candles, calls, onTick }: Prop
     };
   }, [symbol, interval]);
 
-  return <div className="chart" ref={container} />;
+  const content = hover && tip ? tip(hover.openTime) : null;
+  return (
+    <div className="chart-wrap">
+      <div className="chart" ref={container} />
+      {hover && content && (
+        <div className="chart-tip" style={{ left: hover.x > hover.width - 230 ? hover.x - 224 : hover.x + 14, top: Math.max(hover.y - 10, 4) }}>
+          <p className="tip-title">{content.title}</p>
+          {content.lines.map((line, k) => (
+            <p key={k} className={line.tone === "bull" ? "bull-text" : line.tone === "bear" ? "bear-text" : line.tone === "muted" ? "muted" : ""}>
+              {line.text}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

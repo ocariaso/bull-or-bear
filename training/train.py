@@ -144,7 +144,7 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
     for (tree,) in model._predictors:
         n = tree.nodes
         trees.append({k: n[f].tolist() for k, f in [("feature", "feature_idx"), ("threshold", "num_threshold"),
-                                                     ("left", "left"), ("right", "right"), ("value", "value")]}
+                                                     ("left", "left"), ("right", "right"), ("value", "value"), ("count", "count")]}
                      | {"leaf": n["is_leaf"].astype(bool).tolist()})
     return {
         "interval": interval,

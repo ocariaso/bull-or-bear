@@ -1,6 +1,6 @@
 export type Candle = { openTime: number; open: number; high: number; low: number; close: number; volume: number };
 
-type Tree = { feature: number[]; threshold: number[]; left: number[]; right: number[]; value: number[]; leaf: boolean[] };
+type Tree = { feature: number[]; threshold: number[]; left: number[]; right: number[]; value: number[]; leaf: boolean[]; count: number[] };
 
 export type Model = {
   interval: string;
@@ -108,4 +108,39 @@ export function analyze(candles: Candle[], m: Model): Prediction[] {
   const scores = pUp.map((p) => Math.abs(p - 0.5));
   const cut = cutoffs(scores, m.confidence_window, m.confident_share);
   return ids.map((index, k) => ({ index, openTime: candles[index].openTime, pUp: pUp[k], confident: scores[k] >= cut[k], cutoff: cut[k] }));
+}
+
+const expectations = new WeakMap<Tree, number[]>();
+
+/** Average leaf value reachable from each node, weighted by how many training rows reached it. */
+function nodeExpectations(t: Tree): number[] {
+  let e = expectations.get(t);
+  if (e) return e;
+  const out = new Array<number>(t.value.length);
+  const walk = (n: number): number => {
+    if (t.leaf[n]) return (out[n] = t.value[n]);
+    const [l, r] = [walk(t.left[n]), walk(t.right[n])];
+    const [cl, cr] = [t.count[t.left[n]], t.count[t.right[n]]];
+    return (out[n] = (cl * l + cr * r) / (cl + cr));
+  };
+  walk(0);
+  expectations.set(t, (e = out));
+  return e;
+}
+
+/** Splits one prediction's raw score into a starting value plus a push from every input; they add up exactly. */
+export function contributions(row: number[], m: Model): { bias: number; byFeature: number[] } {
+  const byFeature = new Array<number>(row.length).fill(0);
+  let bias = m.baseline;
+  for (const t of m.trees) {
+    const e = nodeExpectations(t);
+    let node = 0;
+    bias += e[0];
+    while (!t.leaf[node]) {
+      const next = row[t.feature[node]] <= t.threshold[node] ? t.left[node] : t.right[node];
+      byFeature[t.feature[node]] += e[next] - e[node];
+      node = next;
+    }
+  }
+  return { bias, byFeature };
 }

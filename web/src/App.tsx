@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { fetchClosedCandles } from "./binance";
-import Chart, { type Tick } from "./Chart";
+import Chart, { type Focus, type Tick, type TipContent } from "./Chart";
+import { explain } from "./explain";
+import { day, span } from "./time";
 import Mascot, { SplitLogo } from "./Mascot";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
 
@@ -27,17 +29,8 @@ type State =
 const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 const signed = (x: number, digits = 2) => `${x > 0 ? "+" : ""}${pct(x, digits)}`;
 const price = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
 /** Describes a duration like "24 hours" or "4 days". */
 const duration = (ms: number) => (ms < 2 * 86_400_000 ? `${Math.round(ms / 3_600_000)} hours` : `${Math.round(ms / 86_400_000)} days`);
-const hour = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric" });
-
-/** Formats a candle's span like "4–5 PM", keeping AM/PM on both ends when it changes. */
-const span = (start: number, end: number) => {
-  const [a, b] = [hour(start), hour(end)];
-  const suffix = (s: string) => s.split(" ").slice(1).join(" ");
-  return suffix(a) && suffix(a) === suffix(b) ? `${a.split(" ")[0]}–${b}` : `${a}–${b}`;
-};
 
 async function load(interval: string): Promise<State> {
   const model: Model = await (await fetch(`${import.meta.env.BASE_URL}models/${interval}.json`)).json();
@@ -78,7 +71,6 @@ export default function App() {
     const id = window.setTimeout(() => setHint(false), 2500);
     return () => window.clearTimeout(id);
   }, [hint]);
-  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -104,17 +96,12 @@ export default function App() {
     };
   }, [timeFrame]);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   const candles = state.status === "ready" ? state.candles : [];
   const lastClosed = candles.at(-1);
   const live = tick && lastClosed && tick.openTime > lastClosed.openTime ? tick : null;
   const current = live?.close ?? lastClosed?.close;
   const change = live ? live.close / live.open - 1 : undefined;
-  const day24 = candles.filter((c) => c.openTime > now - 86_400_000);
+  const day24 = candles.filter((c) => c.openTime > Date.now() - 86_400_000);
   const high24 = day24.length ? Math.max(...day24.map((c) => c.high), live?.high ?? 0) : undefined;
   const low24 = day24.length ? Math.min(...day24.map((c) => c.low), live?.low ?? Infinity) : undefined;
   const dir = change === undefined ? "" : change >= 0 ? "bull-text" : "bear-text";
@@ -177,7 +164,7 @@ export default function App() {
           </div>
         )}
         {state.status === "error" && <section className="panel full error">{state.message} Retrying in a minute.</section>}
-        {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} onTick={setTick} />}
+        {state.status === "ready" && <Ready state={state} interval={timeFrame} onTick={setTick} />}
       </div>
 
       <footer>
@@ -194,25 +181,80 @@ export default function App() {
   );
 }
 
-type ReadyProps = { state: Extract<State, { status: "ready" }>; interval: string; now: number; onTick: (tick: Tick) => void };
+/** Counts down to a moment, re-rendering only itself once a second. */
+function Countdown({ to }: { to: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const wait = Math.max(to - now, 0);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const [hrs, mins, secs] = [Math.floor(wait / 3_600_000), Math.floor((wait % 3_600_000) / 60_000), Math.floor((wait % 60_000) / 1000)];
+  return <span className="mono">{hrs ? `${hrs}:${two(mins)}:${two(secs)}` : `${mins}:${two(secs)}`}</span>;
+}
 
-function Ready({ state, interval, now, onTick }: ReadyProps) {
+type ReadyProps = { state: Extract<State, { status: "ready" }>; interval: string; onTick: (tick: Tick) => void };
+
+// Memoized so live price ticks in the ticker bar don't redraw the chart panels and the calls table.
+const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
   const { model, candles, latest, history, signals, low, nextClose } = state;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
-  const wait = Math.max(nextClose - now, 0);
   const right = signals.filter((s) => s.right).length;
   const t = model.tested;
   const calls = useMemo(() => {
     const past = signals.map((s) => ({ openTime: s.openTime, up: s.up }));
     return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
   }, [signals, latest, nextClose, interval, up]);
+  const step = INTERVAL_MS[interval];
+  const currentOpen = nextClose - step;
+  const byOpen = useMemo(() => new Map(history.map((s) => [s.openTime, s])), [history]);
+  const [selected, setSelected] = useState<number | null>(null);
+  useEffect(() => setSelected(null), [nextClose]);
+  const reasons = useMemo(() => {
+    const upTo = selected === null ? candles.length - 1 : candles.findIndex((k) => k.openTime === selected - step);
+    return upTo < 0 ? [] : explain(candles.slice(0, upTo + 1), model).filter((r) => Math.abs(r.push) > 0.005).slice(0, 3);
+  }, [candles, model, selected, step]);
+  const [focusIndex, setFocusIndex] = useState(0);
+  useEffect(() => setFocusIndex(0), [nextClose, selected]);
+  const selectedCall = selected === null ? undefined : byOpen.get(selected);
+
+  const action = window.matchMedia("(hover: none)").matches ? "Tap" : "Click";
+  const tip = (openTime: number): TipContent => {
+    const title = `${day(openTime)} ${span(openTime, openTime + step)}`;
+    if (openTime === currentOpen) {
+      return {
+        title,
+        lines: [
+          { text: `Call: ${up ? "BULL" : "BEAR"} ${pct(up ? latest.pUp : 1 - latest.pUp)}${high ? " ★" : ""}`, tone: up ? "bull" : "bear" },
+          { text: `In progress · ${action.toLowerCase()} for the reasons`, tone: "muted" },
+        ],
+      };
+    }
+    const s = byOpen.get(openTime);
+    if (!s) return { title, lines: [{ text: "No call stored for this candle", tone: "muted" }] };
+    return {
+      title,
+      lines: [
+        { text: `Call: ${s.up ? "BULL" : "BEAR"} ${pct(s.pct)}${s.high ? " ★" : ""}`, tone: s.up ? "bull" : "bear" },
+        { text: `${s.right ? "✓ Right" : "✗ Wrong"} (${signed(s.move)})`, tone: s.right ? "bull" : "bear" },
+        { text: `${action} for the reasons`, tone: "muted" },
+      ],
+    };
+  };
+  const select = (openTime: number) => {
+    if (openTime === currentOpen) setSelected(null);
+    else if (byOpen.has(openTime)) setSelected(openTime);
+  };
+  const focused = reasons[focusIndex] ?? reasons[0];
+  const focus = useMemo<Focus | undefined>(
+    () => (focused ? { from: candles[focused.from].openTime, to: candles[focused.to].openTime, label: focused.label } : undefined),
+    [focused, candles],
+  );
   const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
-  const two = (n: number) => String(n).padStart(2, "0");
-  const [hrs, mins, secs] = [Math.floor(wait / 3_600_000), Math.floor((wait % 3_600_000) / 60_000), Math.floor((wait % 60_000) / 1000)];
-  const countdown = hrs ? `${hrs}:${two(mins)}:${two(secs)}` : `${mins}:${two(secs)}`;
   const lastStrong = signals[0];
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const midnight = new Date().setHours(0, 0, 0, 0);
   const strongToday = signals.filter((s) => s.openTime >= midnight).length + (high ? 1 : 0);
   const hits = history.slice(0, HIT_MAP_CALLS).reverse();
   const hitSpan = duration(HIT_MAP_CALLS * INTERVAL_MS[interval]);
@@ -223,7 +265,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
         <section className={`panel signal ${up ? "up" : "down"} ${high ? "strong" : "weak"}`}>
           <h2>
             Signal <small>
-              {span(nextClose - INTERVAL_MS[interval], nextClose)} · closes in <span className="mono">{countdown}</span>
+              {span(nextClose - INTERVAL_MS[interval], nextClose)} · closes in <Countdown to={nextClose} />
             </small>
           </h2>
           <div className="faceoff">
@@ -324,7 +366,43 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
         <h2>
           BTC/USDT · {interval} <small>prices from Binance · ▲▼ strong calls</small>
         </h2>
-        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} onTick={onTick} />
+        {reasons.length > 0 && (
+          <div className="why">
+            <span className="label">
+              {selected === null ? "Why" : `Why the ${day(selected)} ${span(selected, selected + step)} call`}
+            </span>
+            {selectedCall && (
+              <span className="picked">
+                <span className={selectedCall.up ? "bull-text" : "bear-text"}>
+                  {selectedCall.up ? "BULL" : "BEAR"} {pct(selectedCall.pct)}
+                  {selectedCall.high ? " ★" : ""}
+                </span>{" "}
+                <span className={selectedCall.right ? "bull-text" : "bear-text"}>
+                  {selectedCall.right ? "✓ Right" : "✗ Wrong"} ({signed(selectedCall.move)})
+                </span>
+              </span>
+            )}
+            <ul>
+              {reasons.map((r, k) => (
+                <li
+                  key={r.key}
+                  className={k === focusIndex ? "on" : ""}
+                  onMouseEnter={() => setFocusIndex(k)}
+                  onClick={() => setFocusIndex(k)}
+                >
+                  <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
+                </li>
+              ))}
+            </ul>
+            {selected !== null && (
+              <button className="back" onClick={() => setSelected(null)}>
+                ← current call
+              </button>
+            )}
+            <span className="fine muted">the model's view, not advice</span>
+          </div>
+        )}
+        <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} focus={focus} onTick={onTick} tip={tip} onSelect={select} />
       </section>
 
       <section className="panel calls">
@@ -372,4 +450,4 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
       </section>
     </>
   );
-}
+});

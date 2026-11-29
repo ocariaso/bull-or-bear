@@ -258,15 +258,17 @@ footer svg {
   gap: 10px;
   padding: 10px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "side" "chart" "calls";
+  grid-template-areas: "signal" "chart" "score" "calls";
+  align-content: start;
 }
 
+/* The side column is only a wrapper; its panels are placed directly on the page grid. */
 .side {
-  grid-area: side;
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  min-height: 0;
+  display: contents;
+}
+
+.signal {
+  grid-area: signal;
 }
 
 .panel {
@@ -576,6 +578,7 @@ h3 small {
 
 /* Scoreboard */
 .score {
+  grid-area: score;
   display: grid;
   gap: 8px;
   align-content: start;
@@ -682,9 +685,77 @@ h3 small {
   flex-direction: column;
 }
 
-.chart {
+.chart-wrap {
+  position: relative;
   flex: 1;
   min-height: 320px;
+}
+
+.chart {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  width: 210px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bar);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.chart-tip .tip-title {
+  font-weight: 700;
+}
+
+.why {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+
+.why ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.why li {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.why li.on {
+  border-color: var(--star);
+}
+
+.picked {
+  font: 700 12px var(--mono);
+}
+
+.back {
+  padding: 2px 8px;
+  border: 1px solid var(--star);
+  border-radius: 6px;
+  background: none;
+  color: var(--star);
+  font: 600 11px Inter, system-ui, sans-serif;
+  cursor: pointer;
 }
 
 /* Past calls */
@@ -737,18 +808,17 @@ thead th {
   .layout {
     min-height: 0;
     grid-template-columns: 330px minmax(0, 1fr) 380px;
-    grid-template-areas: "side chart calls";
-  }
-
-  .side {
     grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "signal chart calls"
+      "score chart calls";
   }
 
-  .side .score {
+  .score {
     overflow: auto;
   }
 
-  .chart {
+  .chart-wrap {
     min-height: 0;
   }
 
@@ -764,7 +834,7 @@ thead th {
     height: auto;
   }
 
-  .chart {
+  .chart-wrap {
     min-height: 420px;
   }
 
@@ -778,7 +848,8 @@ thead th {
   .layout {
     grid-template-columns: 320px minmax(0, 1fr);
     grid-template-areas:
-      "side chart"
+      "signal chart"
+      "score chart"
       "calls calls";
   }
 }

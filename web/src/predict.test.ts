@@ -3,7 +3,8 @@ import model1h from "../public/models/1h.json";
 import model4h from "../public/models/4h.json";
 import fixture1h from "./predict.fixture.1h.json";
 import fixture4h from "./predict.fixture.4h.json";
-import { type Candle, type Model, analyze, features } from "./predict";
+import { explain } from "./explain";
+import { type Candle, type Model, analyze, contributions, features } from "./predict";
 
 const cases = [
   { interval: "1h", model: model1h as unknown as Model, fixture: fixture1h },
@@ -29,5 +30,21 @@ describe.each(cases)("parity with training/train.py ($interval)", ({ model: m, f
     expect(predictions).toHaveLength(fixture.p_up.length);
     predictions.forEach((p, k) => expect(p.pUp).toBeCloseTo(fixture.p_up[k], 9));
     expect(predictions.map((p) => p.confident)).toEqual(fixture.confident);
+  });
+
+  it("explains every prediction exactly: the pushes add up to the model's score", () => {
+    const { rows } = features(candles, m);
+    rows.forEach((row, k) => {
+      const { bias, byFeature } = contributions(row, m);
+      const raw = bias + byFeature.reduce((a, b) => a + b, 0);
+      expect(1 / (1 + Math.exp(-raw))).toBeCloseTo(fixture.p_up[k], 9);
+    });
+  });
+
+  it("groups the latest prediction into plain-language reasons", () => {
+    const reasons = explain(candles, m);
+    expect(reasons).toHaveLength(7);
+    reasons.forEach((r) => expect(r.text.length).toBeGreaterThan(5));
+    expect(Math.abs(reasons[0].push)).toBeGreaterThanOrEqual(Math.abs(reasons[6].push));
   });
 });
