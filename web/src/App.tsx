@@ -8,11 +8,11 @@ const SYMBOL = "BTCUSDT";
 const TIME_FRAMES = [
   { id: "15m", ready: false },
   { id: "1h", ready: true },
-  { id: "4h", ready: false },
+  { id: "4h", ready: true },
   { id: "1d", ready: false },
 ];
 const TRACK_RECORD_DAYS = 30;
-const HIT_MAP_HOURS = 24;
+const HIT_MAP_CALLS = 24;
 const REFRESH_DELAY_MS = 10_000;
 
 type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number; high: boolean };
@@ -28,6 +28,8 @@ const signed = (x: number, digits = 2) => `${x > 0 ? "+" : ""}${pct(x, digits)}`
 const price = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+/** Describes a duration like "24 hours" or "4 days". */
+const duration = (ms: number) => (ms < 2 * 86_400_000 ? `${Math.round(ms / 3_600_000)} hours` : `${Math.round(ms / 86_400_000)} days`);
 const hour = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric" });
 
 /** Formats a candle's span like "4–5 PM", keeping AM/PM on both ends when it changes. */
@@ -87,6 +89,7 @@ export default function App() {
           timer = window.setTimeout(run, 60_000);
         });
     setState({ status: "loading" });
+    setTick(null);
     run();
     return () => {
       cancelled = true;
@@ -104,7 +107,7 @@ export default function App() {
   const live = tick && lastClosed && tick.openTime > lastClosed.openTime ? tick : null;
   const current = live?.close ?? lastClosed?.close;
   const change = live ? live.close / live.open - 1 : undefined;
-  const day24 = candles.slice(-23);
+  const day24 = candles.filter((c) => c.openTime > now - 86_400_000);
   const high24 = day24.length ? Math.max(...day24.map((c) => c.high), live?.high ?? 0) : undefined;
   const low24 = day24.length ? Math.min(...day24.map((c) => c.low), live?.low ?? Infinity) : undefined;
   const dir = change === undefined ? "" : change >= 0 ? "bull-text" : "bear-text";
@@ -124,7 +127,7 @@ export default function App() {
             <dd className={dir}>{current ? price(current) : "–"}</dd>
           </div>
           <div>
-            <dt>This hour</dt>
+            <dt>{timeFrame === "1h" ? "This hour" : `This ${timeFrame} candle`}</dt>
             <dd className={dir}>{change === undefined ? "–" : signed(change)}</dd>
           </div>
           <div className="wide-only">
@@ -180,18 +183,23 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
     return latest.confident ? [...past, { openTime: nextClose - INTERVAL_MS[interval], up }] : past;
   }, [signals, latest, nextClose, interval, up]);
   const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
-  const countdown = `${Math.floor(wait / 60_000)}:${String(Math.floor((wait % 60_000) / 1000)).padStart(2, "0")}`;
+  const two = (n: number) => String(n).padStart(2, "0");
+  const [hrs, mins, secs] = [Math.floor(wait / 3_600_000), Math.floor((wait % 3_600_000) / 60_000), Math.floor((wait % 60_000) / 1000)];
+  const countdown = hrs ? `${hrs}:${two(mins)}:${two(secs)}` : `${mins}:${two(secs)}`;
   const lastStrong = signals[0];
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   const strongToday = signals.filter((s) => s.openTime >= midnight).length + (high ? 1 : 0);
-  const hits = history.slice(0, HIT_MAP_HOURS).reverse();
+  const hits = history.slice(0, HIT_MAP_CALLS).reverse();
+  const hitSpan = duration(HIT_MAP_CALLS * INTERVAL_MS[interval]);
 
   return (
     <>
       <div className="side">
         <section className={`panel signal ${up ? "up" : "down"} ${high ? "strong" : "weak"}`}>
           <h2>
-            Signal <small>next 1h candle · until {clock(nextClose)}</small>
+            Signal <small>
+              next {interval} candle · until {clock(nextClose)}
+            </small>
           </h2>
           <div className="faceoff">
             <div className="bull-side">
@@ -263,7 +271,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
           </dl>
           <div className="hitmap">
             <h3>
-              Last {HIT_MAP_HOURS} hours{" "}
+              Last {hitSpan}{" "}
               <small>
                 {hits.filter((h) => h.right).length} of {hits.length} right · <span className="star">★</span> strong
               </small>
@@ -280,7 +288,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
               ))}
             </div>
             <p className="axis">
-              <span>{HIT_MAP_HOURS}h ago</span>
+              <span>{hitSpan} ago</span>
               <span>now</span>
             </p>
           </div>
@@ -309,7 +317,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
             <table>
               <thead>
                 <tr>
-                  <th>Hour</th>
+                  <th>{interval === "1h" ? "Hour" : "Candle"}</th>
                   <th>Call</th>
                   <th>Move</th>
                   <th aria-label="Result" />

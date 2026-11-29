@@ -22,6 +22,8 @@ export type Model = {
   };
   baseline: number;
   trees: Tree[];
+  /** Candle-size column for models trained on several candle sizes at once. */
+  pool_index?: number;
 };
 
 export type Prediction = { index: number; openTime: number; pUp: number; confident: boolean; cutoff: number };
@@ -71,6 +73,7 @@ export function features(candles: Candle[], m: Model): { rows: number[][]; ids: 
     for (const x of [body, upper, lower]) for (let j = 0; j < m.candle_lags; j++) row.push(x[i - j] / vol);
     for (let j = 0; j < m.candle_lags; j++) row.push(Math.log((v[i - j] + 1) / (volMean[i] + 1)));
     row.push(vol);
+    if (m.pool_index !== undefined) row.push(m.pool_index);
     rows.push(row);
     ids.push(i);
   }

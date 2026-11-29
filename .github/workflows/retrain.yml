@@ -1,4 +1,4 @@
-name: Retrain 1h model
+name: Retrain models
 
 on:
   schedule:
@@ -10,6 +10,9 @@ permissions:
   issues: write
 
 concurrency: retrain
+
+env:
+  INTERVALS: 1h 4h
 
 jobs:
   retrain:
@@ -37,12 +40,21 @@ jobs:
           restore-keys: binance-archive-
 
       - name: Download new candles
-        run: uv run --project training python training/download.py
+        run: for iv in $INTERVALS; do uv run --project training python training/download.py --interval "$iv"; done
 
-      - name: Test, gate and export the model
-        run: uv run --project training python training/train.py --gate --export --summary "$RUNNER_TEMP/summary.md"
+      # Each model is gated on its own, so a failing 4h model never holds back 1h.
+      - name: Test, gate and export each model
+        id: train
+        run: |
+          failed=""
+          for iv in $INTERVALS; do
+            if ! uv run --project training python training/train.py --interval "$iv" --gate --export --summary "$RUNNER_TEMP/summary-$iv.md"; then
+              failed="$failed $iv"
+            fi
+          done
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
 
-      - name: Check the web app against the new model
+      - name: Check the web app against the new models
         working-directory: web
         run: npm ci && npm run build
 
@@ -52,29 +64,40 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/public/models web/src/predict.fixture.*.json
           if git diff --cached --quiet; then
-            echo "Model unchanged, nothing to publish."
+            echo "Models unchanged, nothing to publish."
             exit 0
           fi
+          passed=""
+          for iv in $INTERVALS; do
+            case " ${{ steps.train.outputs.failed }} " in *" $iv "*) ;; *) passed="${passed:+$passed and }$iv" ;; esac
+          done
           through=$(jq -r .trained_through web/public/models/1h.json | cut -dT -f1)
-          git commit -m "Retrain 1h model on data through $through."
+          case "$passed" in *" and "*) noun=models ;; *) noun=model ;; esac
+          git commit -m "Retrain the $passed $noun on data through $through."
           git push origin master
           git fetch origin development
           git checkout -B development origin/development
-          if ! git merge --no-edit -m "Sync the retrained 1h model from master." master; then
+          if ! git merge --no-edit -m "Sync the retrained models from master." master; then
             git merge --abort
-            echo "The new model is live on master, but merging master into development conflicted. Merge it by hand." >> "$RUNNER_TEMP/summary.md"
+            echo "The new models are live on master, but merging master into development conflicted. Merge it by hand." >> "$RUNNER_TEMP/summary-sync.md"
             exit 1
           fi
           git push origin development
 
-      - name: Report a failed run as an issue
-        if: failure()
+      - name: Report failures as an issue
+        if: failure() || steps.train.outputs.failed != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           body="$RUNNER_TEMP/issue.md"
-          { cat "$RUNNER_TEMP/summary.md" 2>/dev/null; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; } > "$body"
-          title="Daily 1h retraining failed"
+          {
+            [ -n "${{ steps.train.outputs.failed }}" ] && echo "Held back: ${{ steps.train.outputs.failed }} (the live site keeps the last good model)."
+            echo
+            cat "$RUNNER_TEMP"/summary-*.md 2>/dev/null
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          } > "$body"
+          title="Daily retraining failed"
           existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file "$body"

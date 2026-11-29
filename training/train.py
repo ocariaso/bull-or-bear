@@ -15,19 +15,25 @@ VOL_WINDOW = 100
 HORIZON = 1
 K = 0.25
 CONFIDENT_SHARE = 0.1
-CONFIDENCE_WINDOW = 720
+CONFIDENCE_DAYS = 30
 TEST_MONTHS = 36
 RECENT_MONTHS = 12
 GATE_COVERAGE = (0.07, 0.13)
+# 4h has too little history on its own, so it also learns from 1h candles with a smaller model.
+TRAINING = {"1h": {"pool": None, "simple": False}, "4h": {"pool": ["1h", "4h"], "simple": True}}
 
 
-def features(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+def confidence_window(interval: str) -> int:
+    return int(pd.Timedelta(days=CONFIDENCE_DAYS) / pd.Timedelta(interval))
+
+
+def features(df: pd.DataFrame, interval: str) -> tuple[np.ndarray, np.ndarray]:
     """Return feature rows for every candle with enough contiguous history, and their row indices."""
     o, h, l, c, v = (df[k].to_numpy() for k in ["open", "high", "low", "close", "volume"])
     log_ret = np.concatenate([[0.0], np.log(c[1:] / c[:-1])])
     vol_all = pd.Series(log_ret).rolling(VOL_WINDOW).std().to_numpy()
     vol_mean = pd.Series(v).rolling(VOL_WINDOW).mean().to_numpy()
-    segment = (df["open_time"].diff() != pd.Timedelta("1h")).cumsum().to_numpy()
+    segment = (df["open_time"].diff() != pd.Timedelta(interval)).cumsum().to_numpy()
 
     ids = np.arange(LAGS, len(df))
     ids = ids[segment[ids - LAGS] == segment[ids]]
@@ -42,18 +48,21 @@ def features(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return X, ids
 
 
-def build_model() -> HistGradientBoostingClassifier:
+def build_model(simple: bool = False) -> HistGradientBoostingClassifier:
+    if simple:
+        return HistGradientBoostingClassifier(max_iter=150, learning_rate=0.03, max_leaf_nodes=7, min_samples_leaf=50,
+                                              l2_regularization=2.0, early_stopping=False, random_state=0)
     return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.03, max_leaf_nodes=15,
                                           l2_regularization=1.0, early_stopping=False, random_state=0)
 
 
-def rolling_cutoff(score: np.ndarray) -> np.ndarray:
+def rolling_cutoff(score: np.ndarray, window: int) -> np.ndarray:
     """Return the score needed to be in the top share of the previous window, using only past values."""
-    return pd.Series(score).shift(1).rolling(CONFIDENCE_WINDOW).quantile(1 - CONFIDENT_SHARE).to_numpy()
+    return pd.Series(score).shift(1).rolling(window).quantile(1 - CONFIDENT_SHARE).to_numpy()
 
 
-def rolling_confident(score: np.ndarray) -> np.ndarray:
-    return score >= rolling_cutoff(score)
+def rolling_confident(score: np.ndarray, window: int) -> np.ndarray:
+    return score >= rolling_cutoff(score, window)
 
 
 def accuracy(pred_up: np.ndarray, up: np.ndarray) -> dict:
@@ -63,13 +72,13 @@ def accuracy(pred_up: np.ndarray, up: np.ndarray) -> dict:
     return {"acc": round(acc, 4), "ci95": round(1.96 * np.sqrt(acc * (1 - acc) / len(up)), 4), "n": int(len(up))}
 
 
-def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, train_up_rate: float,
+def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, train_up_rate: float, window: int,
              mask: np.ndarray | None = None) -> dict:
     """Score the model and baselines, optionally on a slice whose confidence cutoffs come from the full history."""
     score = np.abs(p_up - 0.5)
-    cutoff = rolling_cutoff(score)
+    cutoff = rolling_cutoff(score, window)
     confident, low = score >= cutoff, score < cutoff
-    rev_confident = {h: rolling_confident(np.abs(prev[h]) / vol) for h in prev}
+    rev_confident = {h: rolling_confident(np.abs(prev[h]) / vol, window) for h in prev}
     if mask is not None:
         p_up, up, confident, low = p_up[mask], up[mask], confident[mask], low[mask]
         prev = {h: x[mask] for h, x in prev.items()}
@@ -120,15 +129,16 @@ def summary(m: dict, recent: dict, interval: str, period: str, problems: list[st
         "",
         "| | Model | Best simple rule |",
         "|---|---|---|",
-        f"| High confidence ({conf['coverage']:.1%} of hours) | {conf['model']['acc']:.1%} ± {conf['model']['ci95']:.1%} | {rule:.1%} |",
+        f"| High confidence ({conf['coverage']:.1%} of candles) | {conf['model']['acc']:.1%} ± {conf['model']['ci95']:.1%} | {rule:.1%} |",
         f"| Low confidence | {low['model']['acc']:.1%} ± {low['model']['ci95']:.1%} | |",
-        f"| All hours | {everything['model']['acc']:.1%} ± {everything['model']['ci95']:.1%} | {best:.1%} |",
+        f"| All candles | {everything['model']['acc']:.1%} ± {everything['model']['ci95']:.1%} | {best:.1%} |",
         f"| Early warning: high confidence, last {RECENT_MONTHS} months | {recent_acc['acc']:.1%} ± {recent_acc['ci95']:.1%} | {recent_rule:.1%} |",
     ]
     return "\n".join(rows + ([""] + [f"- {p}" for p in problems] if problems else [])) + "\n"
 
 
-def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, period: str, trained_through: pd.Timestamp) -> dict:
+def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, period: str, trained_through: pd.Timestamp,
+                 pool_index: int | None = None) -> dict:
     """Convert the fitted trees and the settings the browser needs into plain JSON."""
     trees = []
     for (tree,) in model._predictors:
@@ -142,7 +152,7 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
         "lags": LAGS,
         "candle_lags": CANDLE_LAGS,
         "vol_window": VOL_WINDOW,
-        "confidence_window": CONFIDENCE_WINDOW,
+        "confidence_window": confidence_window(interval),
         "confident_share": CONFIDENT_SHARE,
         "trained_through": trained_through.isoformat() + "Z",
         "tested": {
@@ -156,7 +166,7 @@ def export_model(model: HistGradientBoostingClassifier, interval: str, tested: d
         },
         "baseline": float(model._baseline_prediction.ravel()[0]),
         "trees": trees,
-    }
+    } | ({"pool_index": pool_index} if pool_index is not None else {})
 
 
 def predict_exported(exported: dict, X: np.ndarray) -> np.ndarray:
@@ -181,12 +191,19 @@ def check_export(exported: dict, model: HistGradientBoostingClassifier, X: np.nd
         raise ValueError("exported trees disagree with scikit-learn")
 
 
-def parity_fixture(df: pd.DataFrame, exported: dict, n_candles: int = 1000) -> dict:
+def with_pool(X: np.ndarray, pool_index: int | None) -> np.ndarray:
+    """Append the candle-size column that pooled models use to tell their training sources apart."""
+    return X if pool_index is None else np.column_stack([X, np.full(len(X), pool_index)])
+
+
+def parity_fixture(df: pd.DataFrame, exported: dict) -> dict:
     """Build expected outputs from the latest closed candles for the browser's parity test."""
-    tail = df.iloc[-n_candles:].reset_index(drop=True)
-    X, ids = features(tail)
+    window = exported["confidence_window"]
+    tail = df.iloc[-max(1000, LAGS + window + 160):].reset_index(drop=True)
+    X, ids = features(tail, exported["interval"])
+    X = with_pool(X, exported.get("pool_index"))
     p = predict_exported(exported, X)
-    confident = rolling_confident(np.abs(p - 0.5))
+    confident = rolling_confident(np.abs(p - 0.5), window)
     return {
         "candles": [[int(r.open_time.timestamp() * 1000), r.open, r.high, r.low, r.close, r.volume]
                     for r in tail.itertuples()],
@@ -197,50 +214,74 @@ def parity_fixture(df: pd.DataFrame, exported: dict, n_candles: int = 1000) -> d
     }
 
 
+def prepare(interval: str) -> dict:
+    """Load one candle size and return its feature rows, labels and timing."""
+    df = pd.read_parquet(DATA / f"btcusdt_{interval}.parquet")
+    X, ids = features(df, interval)
+    ids, X = ids[ids + HORIZON < len(df)], X[ids + HORIZON < len(df)]
+    c = df["close"].to_numpy()
+    segment = (df["open_time"].diff() != pd.Timedelta(interval)).cumsum().to_numpy()
+    keep = segment[ids] == segment[ids + HORIZON]
+    X, ids = X[keep], ids[keep]
+    ret = c[ids + HORIZON] / c[ids] - 1
+    vol = X[:, -1]
+    times = df["open_time"].dt.tz_localize(None).to_numpy()
+    return {
+        "df": df, "X": X, "up": (ret > 0).astype(int), "ret": ret, "vol": vol,
+        "prev": {1: np.log(c[ids] / c[ids - 1]), 4: np.log(c[ids] / c[ids - 4])},
+        "start": times[ids], "label_end": times[ids + HORIZON],
+        "clear": np.abs(ret) >= K * vol * np.sqrt(HORIZON),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--interval", default="1h")
+    parser.add_argument("--interval", default="1h", choices=list(TRAINING))
     parser.add_argument("--walk-forward", action="store_true", help="Report yearly walk-forward results before the test period.")
     parser.add_argument("--export", action="store_true", help="Retrain on all data and export the model and a parity fixture as JSON.")
     parser.add_argument("--gate", action="store_true", help="Exit with an error, without exporting, if the model misses the release bar.")
     parser.add_argument("--summary", type=Path, help="Write a Markdown summary of the test to this file.")
     args = parser.parse_args()
 
-    df = pd.read_parquet(DATA / f"btcusdt_{args.interval}.parquet")
-    X, ids = features(df)
-    ids, X = ids[ids + HORIZON < len(df)], X[ids + HORIZON < len(df)]
-    c = df["close"].to_numpy()
-    segment = (df["open_time"].diff() != pd.Timedelta(args.interval)).cumsum().to_numpy()
-    keep = segment[ids] == segment[ids + HORIZON]
-    X, ids = X[keep], ids[keep]
+    cfg = TRAINING[args.interval]
+    pool = cfg["pool"] or [args.interval]
+    pool_index = pool.index(args.interval) if cfg["pool"] else None
+    data = {iv: prepare(iv) for iv in pool}
+    d = data[args.interval]
+    window = confidence_window(args.interval)
+    target_X = with_pool(d["X"], pool_index)
 
-    ret = c[ids + HORIZON] / c[ids] - 1
-    up = (ret > 0).astype(int)
-    vol = X[:, -1]
-    prev = {1: np.log(c[ids] / c[ids - 1]), 4: np.log(c[ids] / c[ids - 4])}
-    start = df["open_time"].dt.tz_localize(None).to_numpy()[ids]
-    label_end = df["open_time"].dt.tz_localize(None).to_numpy()[ids + HORIZON]
-    clear = np.abs(ret) >= K * vol * np.sqrt(HORIZON)
+    def training_rows(before: np.datetime64 | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """Clear-move rows from every pooled candle size whose label ends before the cutoff."""
+        Xs, ys = [], []
+        for k, iv in enumerate(pool):
+            b = data[iv]
+            m = b["clear"] if before is None else b["clear"] & (b["label_end"] < before)
+            Xs.append(with_pool(b["X"][m], k if cfg["pool"] else None))
+            ys.append(b["up"][m])
+        return np.vstack(Xs), np.concatenate(ys)
+
+    up, start, label_end, vol, prev = d["up"], d["start"], d["label_end"], d["vol"], d["prev"]
     test_start = (pd.Timestamp(label_end[-1]) - pd.DateOffset(months=TEST_MONTHS)).normalize().to_datetime64()
 
     if args.walk_forward:
-        for year in range(2020, 2025):
-            tr = (label_end < np.datetime64(f"{year}-01-01")) & clear
+        for year in range(2020, pd.Timestamp(test_start).year + 1):
+            Xt, yt = training_rows(np.datetime64(f"{year}-01-01"))
             te = (start >= np.datetime64(f"{year}-01-01")) & (start < np.datetime64(f"{year + 1}-01-01"))
             te &= label_end < test_start
-            p = build_model().fit(X[tr], up[tr]).predict_proba(X[te])[:, 1]
-            m = evaluate(p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], up[tr].mean())
+            p = build_model(cfg["simple"]).fit(Xt, yt).predict_proba(target_X[te])[:, 1]
+            m = evaluate(p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], yt.mean(), window)
             print(year, json.dumps({"all": m["all"]["model"]["acc"], "reversal_1": m["all"]["reversal_1"]["acc"],
                                     "confident": m["confident"]["model"]["acc"], "coverage": m["confident"]["coverage"],
                                     "reversal_1_biggest": m["confident"]["reversal_1_biggest_moves"]["acc"]}))
         return
 
-    tr = (label_end < test_start) & clear
+    Xt, yt = training_rows(test_start)
     te = start >= test_start
-    model = build_model().fit(X[tr], up[tr])
-    p = model.predict_proba(X[te])[:, 1]
+    model = build_model(cfg["simple"]).fit(Xt, yt)
+    p = model.predict_proba(target_X[te])[:, 1]
 
-    test_args = (p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], up[tr].mean())
+    test_args = (p, up[te], {h: x[te] for h, x in prev.items()}, vol[te], yt.mean(), window)
     recent_start = (pd.Timestamp(label_end[-1]) - pd.DateOffset(months=RECENT_MONTHS)).normalize().to_datetime64()
     years = pd.DatetimeIndex(start[te]).year.to_numpy()
     metrics = {"test": evaluate(*test_args), "recent": evaluate(*test_args, mask=start[te] >= recent_start)}
@@ -250,7 +291,7 @@ def main() -> None:
     out = DATA / "models" / args.interval
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics_test.json").write_text(json.dumps(metrics, indent=2))
-    print(f"train {tr.sum()}  test {te.sum()} ({pd.Timestamp(start[te][0])} → {pd.Timestamp(start[te][-1])})")
+    print(f"train {len(yt)}  test {te.sum()} ({pd.Timestamp(start[te][0])} → {pd.Timestamp(start[te][-1])})")
     period = f"{pd.Timestamp(start[te][0]).date()} to {pd.Timestamp(start[te][-1]).date()}"
     problems = check_gate(metrics["test"])
     report = summary(metrics["test"], metrics["recent"], args.interval, period, problems)
@@ -261,14 +302,15 @@ def main() -> None:
         sys.exit(1)
 
     if args.export:
-        model = build_model().fit(X[clear], up[clear])
-        exported = export_model(model, args.interval, metrics["test"], period, pd.Timestamp(label_end[clear][-1]))
-        check_export(exported, model, X)
+        Xa, ya = training_rows()
+        model = build_model(cfg["simple"]).fit(Xa, ya)
+        exported = export_model(model, args.interval, metrics["test"], period, pd.Timestamp(label_end[d["clear"]][-1]), pool_index)
+        check_export(exported, model, target_X)
         (WEB / "public" / "models").mkdir(parents=True, exist_ok=True)
         (WEB / "public" / "models" / f"{args.interval}.json").write_text(json.dumps(exported, separators=(",", ":")))
         (WEB / "src" / f"predict.fixture.{args.interval}.json").write_text(
-            json.dumps(parity_fixture(df, exported), separators=(",", ":")))
-        print(f"exported model trained on {clear.sum()} samples through {exported['trained_through']}")
+            json.dumps(parity_fixture(d["df"], exported), separators=(",", ":")))
+        print(f"exported model trained on {len(ya)} samples through {exported['trained_through']}")
 
 
 if __name__ == "__main__":
