@@ -26,7 +26,6 @@ type State =
 const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 const signed = (x: number, digits = 2) => `${x > 0 ? "+" : ""}${pct(x, digits)}`;
 const price = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
 /** Describes a duration like "24 hours" or "4 days". */
 const duration = (ms: number) => (ms < 2 * 86_400_000 ? `${Math.round(ms / 3_600_000)} hours` : `${Math.round(ms / 86_400_000)} days`);
@@ -179,7 +178,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
   const { model, candles, latest, history, signals, low, nextClose } = state;
   const up = latest.pUp > 0.5;
   const high = latest.confident;
-  const wait = Math.max(nextClose + REFRESH_DELAY_MS - now, 0);
+  const wait = Math.max(nextClose - now, 0);
   const right = signals.filter((s) => s.right).length;
   const t = model.tested;
   const calls = useMemo(() => {
@@ -202,7 +201,7 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
         <section className={`panel signal ${up ? "up" : "down"} ${high ? "strong" : "weak"}`}>
           <h2>
             Signal <small>
-              next {interval} candle · until {clock(nextClose)}
+              {span(nextClose - INTERVAL_MS[interval], nextClose)} · closes in <span className="mono">{countdown}</span>
             </small>
           </h2>
           <div className="faceoff">
@@ -225,7 +224,6 @@ function Ready({ state, interval, now, onTick }: ReadyProps) {
           </div>
           <div className="meta">
             <span className={`chip ${high ? (up ? "bull-text" : "bear-text") : ""}`}>{high ? "★ Strong signal" : "Weak signal"}</span>
-            <span className="mono muted">new call {countdown}</span>
           </div>
         </section>
 
