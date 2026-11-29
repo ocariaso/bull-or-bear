@@ -1,0 +1,99 @@
+export type Candle = { openTime: number; open: number; high: number; low: number; close: number; volume: number };
+
+type Tree = { feature: number[]; threshold: number[]; left: number[]; right: number[]; value: number[]; leaf: boolean[] };
+
+export type Model = {
+  interval: string;
+  horizon: number;
+  lags: number;
+  candle_lags: number;
+  vol_window: number;
+  confidence_window: number;
+  confident_share: number;
+  trained_through: string;
+  tested: { period: string; coverage: number; confident_accuracy: number; confident_ci95: number; baseline_accuracy: number };
+  baseline: number;
+  trees: Tree[];
+};
+
+export type Prediction = { index: number; openTime: number; pUp: number; confident: boolean };
+
+export const INTERVAL_MS: Record<string, number> = { "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000 };
+
+const mean = (w: number[]) => w.reduce((a, b) => a + b, 0) / w.length;
+
+const std = (w: number[]) => {
+  const m = mean(w);
+  return Math.sqrt(w.reduce((a, x) => a + (x - m) ** 2, 0) / (w.length - 1));
+};
+
+function rolling(values: number[], window: number, fn: (w: number[]) => number): number[] {
+  return values.map((_, i) => (i + 1 < window ? NaN : fn(values.slice(i + 1 - window, i + 1))));
+}
+
+/** Mirrors features() in training/train.py; the parity test keeps them in sync. */
+export function features(candles: Candle[], m: Model): { rows: number[][]; ids: number[] } {
+  const step = INTERVAL_MS[m.interval];
+  const o = candles.map((k) => k.open);
+  const h = candles.map((k) => k.high);
+  const l = candles.map((k) => k.low);
+  const c = candles.map((k) => k.close);
+  const v = candles.map((k) => k.volume);
+
+  const logRet = c.map((x, i) => (i === 0 ? 0 : Math.log(x / c[i - 1])));
+  const volAll = rolling(logRet, m.vol_window, std);
+  const volMean = rolling(v, m.vol_window, mean);
+  const body = c.map((x, i) => (x - o[i]) / x);
+  const upper = c.map((x, i) => (h[i] - Math.max(o[i], x)) / x);
+  const lower = c.map((x, i) => (Math.min(o[i], x) - l[i]) / x);
+
+  const segment: number[] = [];
+  candles.forEach((k, i) => {
+    const gap = i === 0 || k.openTime - candles[i - 1].openTime !== step;
+    segment.push((i === 0 ? 0 : segment[i - 1]) + (gap ? 1 : 0));
+  });
+
+  const rows: number[][] = [];
+  const ids: number[] = [];
+  for (let i = m.lags; i < candles.length; i++) {
+    if (segment[i - m.lags] !== segment[i]) continue;
+    const vol = volAll[i];
+    const row: number[] = [];
+    for (let j = 0; j < m.lags; j++) row.push(logRet[i - j] / vol);
+    for (const x of [body, upper, lower]) for (let j = 0; j < m.candle_lags; j++) row.push(x[i - j] / vol);
+    for (let j = 0; j < m.candle_lags; j++) row.push(Math.log((v[i - j] + 1) / (volMean[i] + 1)));
+    row.push(vol);
+    rows.push(row);
+    ids.push(i);
+  }
+  return { rows, ids };
+}
+
+export function predictUp(row: number[], m: Model): number {
+  let raw = m.baseline;
+  for (const t of m.trees) {
+    let node = 0;
+    while (!t.leaf[node]) node = row[t.feature[node]] <= t.threshold[node] ? t.left[node] : t.right[node];
+    raw += t.value[node];
+  }
+  return 1 / (1 + Math.exp(-raw));
+}
+
+/** Flags scores in the top share of the previous window, using pandas' linear-interpolation quantile. */
+export function confidentFlags(scores: number[], window: number, share: number): boolean[] {
+  const pos = (window - 1) * (1 - share);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return scores.map((s, k) => {
+    if (k < window) return false;
+    const w = scores.slice(k - window, k).sort((a, b) => a - b);
+    return s >= w[lo] + (w[hi] - w[lo]) * (pos - lo);
+  });
+}
+
+export function analyze(candles: Candle[], m: Model): Prediction[] {
+  const { rows, ids } = features(candles, m);
+  const pUp = rows.map((r) => predictUp(r, m));
+  const confident = confidentFlags(pUp.map((p) => Math.abs(p - 0.5)), m.confidence_window, m.confident_share);
+  return ids.map((index, k) => ({ index, openTime: candles[index].openTime, pUp: pUp[k], confident: confident[k] }));
+}

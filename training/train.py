@@ -7,6 +7,7 @@ import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+WEB = Path(__file__).resolve().parent.parent / "web"
 LAGS = 120
 CANDLE_LAGS = 20
 VOL_WINDOW = 100
@@ -195,8 +196,10 @@ def main() -> None:
         model = build_model().fit(X[clear], up[clear])
         exported = export_model(model, args.interval, metrics["test"], pd.Timestamp(label_end[clear][-1]))
         check_export(exported, model, X)
-        (out / "model.json").write_text(json.dumps(exported, separators=(",", ":")))
-        (out / "fixture.json").write_text(json.dumps(parity_fixture(df, exported), separators=(",", ":")))
+        (WEB / "public" / "models").mkdir(parents=True, exist_ok=True)
+        (WEB / "public" / "models" / f"{args.interval}.json").write_text(json.dumps(exported, separators=(",", ":")))
+        (WEB / "src" / f"predict.fixture.{args.interval}.json").write_text(
+            json.dumps(parity_fixture(df, exported), separators=(",", ":")))
         print(f"exported model trained on {clear.sum()} samples through {exported['trained_through']}")
 
 
