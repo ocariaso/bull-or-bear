@@ -205,6 +205,20 @@ def predict_exported(exported: dict, X: np.ndarray) -> np.ndarray:
     return 1 / (1 + np.exp(-raw))
 
 
+def borderline_rows(exported: dict, X: np.ndarray, tolerance: float = 1e-9) -> np.ndarray:
+    """Rows where a feature sits so close to a split that last-digit differences between machines can flip the branch."""
+    rows = np.arange(len(X))
+    near = np.zeros(len(X), dtype=bool)
+    for t in exported["trees"]:
+        feature, threshold, left, right, leaf = (np.array(t[k]) for k in ("feature", "threshold", "left", "right", "leaf"))
+        node = np.zeros(len(X), dtype=int)
+        while not leaf[node].all():
+            x, th = X[rows, feature[node]], threshold[node]
+            near |= ~leaf[node] & (x != th) & (np.abs(x - th) <= tolerance * np.maximum(np.abs(th), 1e-12))
+            node = np.where(leaf[node], node, np.where(x <= th, left[node], right[node]))
+    return np.flatnonzero(near)
+
+
 def check_export(exported: dict, model: HistGradientBoostingClassifier, X: np.ndarray) -> None:
     diff = np.abs(predict_exported(exported, X) - model.predict_proba(X)[:, 1]).max()
     print(f"export check: max |p_json - p_sklearn| = {diff:.2e} over {len(X)} rows")
@@ -232,6 +246,7 @@ def parity_fixture(df: pd.DataFrame, exported: dict) -> dict:
         "last_features": X[-3:].tolist(),
         "p_up": p.tolist(),
         "confident": confident.tolist(),
+        "borderline": borderline_rows(exported, X).tolist(),
     }
 
 
