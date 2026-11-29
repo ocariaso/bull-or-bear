@@ -181,7 +181,8 @@ footer:hover {
 footer a {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  margin-left: 4px;
   color: inherit;
   font-weight: 600;
   text-decoration: none;

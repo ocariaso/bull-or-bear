@@ -13,6 +13,7 @@ import { useEffect, useRef } from "react";
 import type { Candle } from "./predict";
 
 export type Call = { openTime: number; up: boolean };
+export type Tick = { openTime: number; open: number; high: number; low: number; close: number };
 
 const STREAMS = ["wss://data-stream.binance.vision/ws", "wss://stream.binance.com:9443/ws"];
 const VISIBLE_CANDLES = 72;
@@ -38,8 +39,12 @@ function themeOptions() {
   };
 }
 
-export default function Chart({ symbol, interval, candles, calls }: { symbol: string; interval: string; candles: Candle[]; calls: Call[] }) {
+type Props = { symbol: string; interval: string; candles: Candle[]; calls: Call[]; onTick?: (tick: Tick) => void };
+
+export default function Chart({ symbol, interval, candles, calls, onTick }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const tickHandler = useRef(onTick);
+  tickHandler.current = onTick;
   const chart = useRef<IChartApi>(null);
   const series = useRef<ISeriesApi<"Candlestick">>(null);
   const markers = useRef<ISeriesMarkersPluginApi<Time>>(null);
@@ -99,6 +104,7 @@ export default function Chart({ symbol, interval, candles, calls }: { symbol: st
       ws.onmessage = (e) => {
         attempt = 0;
         const k = JSON.parse(e.data).k;
+        tickHandler.current?.({ openTime: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c });
         try {
           series.current?.update({ time: toTime(k.t), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
         } catch {
