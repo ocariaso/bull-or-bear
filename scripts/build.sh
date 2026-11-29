@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-docker compose run --rm --build web npm run build
+docker compose run --rm --build web npm run build </dev/null
