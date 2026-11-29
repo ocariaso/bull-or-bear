@@ -150,7 +150,11 @@ export default function App() {
       </header>
 
       <div className="layout">
-        {state.status === "loading" && <section className="panel full">Loading latest candles…</section>}
+        {state.status === "loading" && (
+          <div className="loading full" role="status" aria-label="Loading latest candles">
+            <SplitLogo />
+          </div>
+        )}
         {state.status === "error" && <section className="panel full error">{state.message} Retrying in a minute.</section>}
         {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} onTick={setTick} />}
       </div>
