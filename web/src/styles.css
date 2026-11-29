@@ -155,9 +155,25 @@ h1 {
 }
 
 .frames {
+  position: relative;
   display: flex;
   gap: 4px;
   margin-left: auto;
+}
+
+.hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
 .frames button {
@@ -176,9 +192,9 @@ h1 {
   border-color: var(--text);
 }
 
-.frames button:disabled {
+.frames button[aria-disabled="true"] {
   color: var(--muted);
-  cursor: not-allowed;
+  cursor: help;
 }
 
 .frames small {

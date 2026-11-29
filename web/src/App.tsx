@@ -14,6 +14,7 @@ const TIME_FRAMES = [
 const TRACK_RECORD_DAYS = 30;
 const HIT_MAP_CALLS = 24;
 const REFRESH_DELAY_MS = 10_000;
+const NOT_READY = "Coming when we can prove it works";
 
 type Signal = { openTime: number; up: boolean; pct: number; right: boolean; move: number; high: boolean };
 type Tally = { right: number; total: number };
@@ -70,6 +71,13 @@ export default function App() {
   const [timeFrame, setTimeFrame] = useState("1h");
   const [state, setState] = useState<State>({ status: "loading" });
   const [tick, setTick] = useState<Tick | null>(null);
+  const [hint, setHint] = useState(false);
+
+  useEffect(() => {
+    if (!hint) return;
+    const id = window.setTimeout(() => setHint(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [hint]);
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -140,11 +148,22 @@ export default function App() {
         </dl>
         <nav className="frames" aria-label="Time frame">
           {TIME_FRAMES.map((f) => (
-            <button key={f.id} disabled={!f.ready} aria-pressed={f.id === timeFrame} onClick={() => setTimeFrame(f.id)}>
+            <button
+              key={f.id}
+              aria-disabled={!f.ready}
+              aria-pressed={f.id === timeFrame}
+              title={f.ready ? undefined : NOT_READY}
+              onClick={() => (f.ready ? setTimeFrame(f.id) : setHint(true))}
+            >
               {f.id}
               {!f.ready && <small>soon</small>}
             </button>
           ))}
+          {hint && (
+            <p className="hint" role="status">
+              {NOT_READY}
+            </p>
+          )}
         </nav>
       </header>
 
