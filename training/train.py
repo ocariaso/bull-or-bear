@@ -1,6 +1,5 @@
 import argparse
 import json
-import pickle
 from pathlib import Path
 
 import numpy as np
@@ -73,10 +72,78 @@ def evaluate(p_up: np.ndarray, up: np.ndarray, prev: dict, vol: np.ndarray, trai
     }
 
 
+def export_model(model: HistGradientBoostingClassifier, interval: str, tested: dict, trained_through: pd.Timestamp) -> dict:
+    """Convert the fitted trees and the settings the browser needs into plain JSON."""
+    trees = []
+    for (tree,) in model._predictors:
+        n = tree.nodes
+        trees.append({k: n[f].tolist() for k, f in [("feature", "feature_idx"), ("threshold", "num_threshold"),
+                                                     ("left", "left"), ("right", "right"), ("value", "value")]}
+                     | {"leaf": n["is_leaf"].astype(bool).tolist()})
+    return {
+        "interval": interval,
+        "horizon": HORIZON,
+        "lags": LAGS,
+        "candle_lags": CANDLE_LAGS,
+        "vol_window": VOL_WINDOW,
+        "confidence_window": CONFIDENCE_WINDOW,
+        "confident_share": CONFIDENT_SHARE,
+        "trained_through": trained_through.isoformat() + "Z",
+        "tested": {
+            "period": f"{TEST_START.astype(str)} to {trained_through.date()}",
+            "coverage": tested["confident"]["coverage"],
+            "confident_accuracy": tested["confident"]["model"]["acc"],
+            "confident_ci95": tested["confident"]["model"]["ci95"],
+            "baseline_accuracy": max(v["acc"] for k, v in tested["confident"].items() if k.startswith("reversal")),
+        },
+        "baseline": float(model._baseline_prediction.ravel()[0]),
+        "trees": trees,
+    }
+
+
+def predict_exported(exported: dict, X: np.ndarray) -> np.ndarray:
+    """Score the JSON trees with plain numpy, the same way the browser will."""
+    raw = np.full(len(X), exported["baseline"])
+    rows = np.arange(len(X))
+    for t in exported["trees"]:
+        feature, threshold, left, right, value, leaf = (np.array(t[k]) for k in
+                                                        ("feature", "threshold", "left", "right", "value", "leaf"))
+        node = np.zeros(len(X), dtype=int)
+        while not leaf[node].all():
+            go_left = X[rows, feature[node]] <= threshold[node]
+            node = np.where(leaf[node], node, np.where(go_left, left[node], right[node]))
+        raw += value[node]
+    return 1 / (1 + np.exp(-raw))
+
+
+def check_export(exported: dict, model: HistGradientBoostingClassifier, X: np.ndarray) -> None:
+    diff = np.abs(predict_exported(exported, X) - model.predict_proba(X)[:, 1]).max()
+    print(f"export check: max |p_json - p_sklearn| = {diff:.2e} over {len(X)} rows")
+    if diff > 1e-12:
+        raise ValueError("exported trees disagree with scikit-learn")
+
+
+def parity_fixture(df: pd.DataFrame, exported: dict, n_candles: int = 1000) -> dict:
+    """Build expected outputs from the latest closed candles for the browser's parity test."""
+    tail = df.iloc[-n_candles:].reset_index(drop=True)
+    X, ids = features(tail)
+    p = predict_exported(exported, X)
+    confident = rolling_confident(np.abs(p - 0.5))
+    return {
+        "candles": [[int(r.open_time.timestamp() * 1000), r.open, r.high, r.low, r.close, r.volume]
+                    for r in tail.itertuples()],
+        "first_prediction_index": int(ids[0]),
+        "last_features": X[-3:].tolist(),
+        "p_up": p.tolist(),
+        "confident": confident.tolist(),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--interval", default="1h")
     parser.add_argument("--walk-forward", action="store_true", help="Report yearly walk-forward results before the test period.")
+    parser.add_argument("--export", action="store_true", help="Retrain on all data and export the model and a parity fixture as JSON.")
     args = parser.parse_args()
 
     df = pd.read_parquet(DATA / f"btcusdt_{args.interval}.parquet")
@@ -120,10 +187,17 @@ def main() -> None:
 
     out = DATA / "models" / args.interval
     out.mkdir(parents=True, exist_ok=True)
-    (out / "gbm.pkl").write_bytes(pickle.dumps(model))
     (out / "metrics_test.json").write_text(json.dumps(metrics, indent=2))
     print(f"train {tr.sum()}  test {te.sum()} ({pd.Timestamp(start[te][0])} → {pd.Timestamp(start[te][-1])})")
-    print(json.dumps(metrics, indent=2))
+    print(json.dumps(metrics["test"], indent=2))
+
+    if args.export:
+        model = build_model().fit(X[clear], up[clear])
+        exported = export_model(model, args.interval, metrics["test"], pd.Timestamp(label_end[clear][-1]))
+        check_export(exported, model, X)
+        (out / "model.json").write_text(json.dumps(exported, separators=(",", ":")))
+        (out / "fixture.json").write_text(json.dumps(parity_fixture(df, exported), separators=(",", ":")))
+        print(f"exported model trained on {clear.sum()} samples through {exported['trained_through']}")
 
 
 if __name__ == "__main__":
