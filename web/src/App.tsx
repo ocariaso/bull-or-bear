@@ -84,23 +84,26 @@ export default function App() {
 
   return (
     <main>
-      <header>
-        <h1>Bull or Bear</h1>
-        <p className="muted">BTC/USDT · next-candle direction</p>
+      <header className="top">
+        <div>
+          <h1>Bull or Bear</h1>
+          <p className="muted">BTC/USDT · next-candle direction</p>
+        </div>
+        <nav className="frames" aria-label="Time frame">
+          {TIME_FRAMES.map((f) => (
+            <button key={f.id} disabled={!f.ready} aria-pressed={f.id === timeFrame} onClick={() => setTimeFrame(f.id)}>
+              {f.id}
+              {!f.ready && <small>soon</small>}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      <nav className="frames" aria-label="Time frame">
-        {TIME_FRAMES.map((f) => (
-          <button key={f.id} disabled={!f.ready} aria-pressed={f.id === timeFrame} onClick={() => setTimeFrame(f.id)}>
-            {f.id}
-            {!f.ready && <small>soon</small>}
-          </button>
-        ))}
-      </nav>
-
-      {state.status === "loading" && <section className="card">Loading latest candles…</section>}
-      {state.status === "error" && <section className="card error">{state.message} Retrying in a minute.</section>}
-      {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} />}
+      <div className="layout">
+        {state.status === "loading" && <section className="card full">Loading latest candles…</section>}
+        {state.status === "error" && <section className="card full error">{state.message} Retrying in a minute.</section>}
+        {state.status === "ready" && <Ready state={state} interval={timeFrame} now={now} />}
+      </div>
 
       <footer className="muted">
         Analysis, not financial advice. Past accuracy doesn't guarantee future results. Data from Binance.
@@ -136,7 +139,7 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
         ) : (
           <>
             <p className="call none">No clear signal</p>
-            <p className="muted">The model only calls a direction on its most confident ~10% of hours.</p>
+            <p className="muted small">The model only calls a direction on its most confident ~10% of hours.</p>
           </>
         )}
         <p className="muted small">
@@ -144,54 +147,60 @@ function Ready({ state, interval, now }: { state: Extract<State, { status: "read
         </p>
       </section>
 
+      <section className="card stats">
+        <h2>Track record</h2>
+        <div>
+          <p className="label">Tested, {model.tested.period}</p>
+          <p className="value">
+            {pct(model.tested.confident_accuracy, 1)} right <span className="muted">± {pct(model.tested.confident_ci95, 1)}</span>
+          </p>
+          <p className="muted small">
+            on {pct(model.tested.coverage)} of hours · simple rule: {pct(model.tested.baseline_accuracy, 1)}
+          </p>
+        </div>
+        <div>
+          <p className="label">Live, last {TRACK_RECORD_DAYS} days</p>
+          <p className="value">{signals.length ? `${right} of ${signals.length} right (${pct(right / signals.length)})` : "No signals yet"}</p>
+          <p className="muted small">small samples swing a lot</p>
+        </div>
+      </section>
+
       <section className="card chart-card">
         <Chart symbol={SYMBOL} interval={interval} candles={candles} calls={calls} />
         <p className="muted small">▲▼ the model's calls on the candle they predicted · live price from Binance</p>
       </section>
 
-      <section className="card">
-        <h2>Track record</h2>
-        <dl className="stats">
-          <div>
-            <dt>Tested ({model.tested.period})</dt>
-            <dd>
-              {pct(model.tested.confident_accuracy, 1)} right <span className="muted">± {pct(model.tested.confident_ci95, 1)}</span>
-            </dd>
-            <dd className="muted small">
-              on {pct(model.tested.coverage)} of hours · simple rule: {pct(model.tested.baseline_accuracy, 1)}
-            </dd>
-          </div>
-          <div>
-            <dt>Live, last {TRACK_RECORD_DAYS} days</dt>
-            <dd>{signals.length ? `${right} of ${signals.length} right (${pct(right / signals.length)})` : "No signals yet"}</dd>
-            <dd className="muted small">small samples swing a lot</dd>
-          </div>
-        </dl>
-        {signals.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Candle close</th>
-                <th>Call</th>
-                <th>Move</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {signals.slice(0, 10).map((s) => (
-                <tr key={s.openTime}>
-                  <td>
-                    {day(s.openTime + INTERVAL_MS[interval])} {clock(s.openTime + INTERVAL_MS[interval])}
-                  </td>
-                  <td className={s.up ? "bull-text" : "bear-text"}>
-                    {s.up ? "Bull" : "Bear"} {pct(s.pct)}
-                  </td>
-                  <td>{pct(s.move, 2)}</td>
-                  <td>{s.right ? "✓" : "✗"}</td>
+      <section className="card calls">
+        <h2>Calls, last {TRACK_RECORD_DAYS} days</h2>
+        {signals.length === 0 ? (
+          <p className="muted small">No calls yet.</p>
+        ) : (
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Candle close</th>
+                  <th>Call</th>
+                  <th>Move</th>
+                  <th aria-label="Result" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {signals.map((s) => (
+                  <tr key={s.openTime}>
+                    <td>
+                      {day(s.openTime + INTERVAL_MS[interval])} {clock(s.openTime + INTERVAL_MS[interval])}
+                    </td>
+                    <td className={s.up ? "bull-text" : "bear-text"}>
+                      {s.up ? "Bull" : "Bear"} {pct(s.pct)}
+                    </td>
+                    <td>{pct(s.move, 2)}</td>
+                    <td>{s.right ? "✓" : "✗"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>
