@@ -6,7 +6,6 @@ import { day, span } from "./time";
 import Benchmark from "./Benchmark";
 import Mascot, { SplitLogo } from "./Mascot";
 import ModelUpdate from "./ModelUpdate";
-import MarketPulse from "./MarketPulse";
 import TimeFramePicker from "./TimeFramePicker";
 import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze, parseModel } from "./predict";
 
@@ -357,7 +356,6 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               <span>now</span>
             </p>
           </div>
-          <MarketPulse candles={candles} interval={interval} />
         </section>
       </div>
 
