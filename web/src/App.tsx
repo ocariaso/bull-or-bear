@@ -35,11 +35,13 @@ const price = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: 
 /** Describes a duration like "24 hours" or "4 days". */
 const duration = (ms: number) => (ms < 2 * 86_400_000 ? `${Math.round(ms / 3_600_000)} hours` : `${Math.round(ms / 86_400_000)} days`);
 
-async function load(interval: string): Promise<State> {
-  const model: Model = await (await fetch(`${import.meta.env.BASE_URL}models/${interval}.json`)).json();
+async function load(interval: string, signal: AbortSignal): Promise<State> {
+  const response = await fetch(`${import.meta.env.BASE_URL}models/${interval}.json`, { signal });
+  if (!response.ok) throw new Error(`Couldn't load the ${interval} model (HTTP ${response.status}).`);
+  const model: Model = await response.json();
   const step = INTERVAL_MS[interval];
   const windowCandles = Math.ceil((TRACK_RECORD_DAYS * 86_400_000) / step);
-  const candles = await fetchClosedCandles(SYMBOL, interval, model.lags + model.confidence_window + windowCandles + 1);
+  const candles = await fetchClosedCandles(SYMBOL, interval, model.lags + model.confidence_window + windowCandles + 1, signal);
   const predictions = analyze(candles, model);
   const latest = predictions.at(-1);
   const last = candles.length - 1;
@@ -71,8 +73,9 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let timer: number;
+    const controller = new AbortController();
     const run = () =>
-      load(timeFrame)
+      load(timeFrame, controller.signal)
         .then((s) => {
           if (cancelled) return;
           setState(s);
@@ -88,6 +91,7 @@ export default function App() {
     run();
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearTimeout(timer);
     };
   }, [timeFrame]);
