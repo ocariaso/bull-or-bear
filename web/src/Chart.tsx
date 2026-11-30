@@ -20,6 +20,7 @@ export type Tick = { openTime: number; open: number; high: number; low: number; 
 
 const STREAMS = ["wss://data-stream.binance.vision/ws", "wss://stream.binance.com:9443/ws"];
 const VISIBLE_CANDLES = 72;
+const STREAM_TIMEOUT_MS = 15_000;
 
 // Lightweight Charts shows UTC, so shift timestamps to display the viewer's local time.
 const toTime = (ms: number) => ((ms - new Date(ms).getTimezoneOffset() * 60_000) / 1000) as Time;
@@ -145,11 +146,19 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
     let ws: WebSocket;
     let attempt = 0;
     let timer: number;
+    let watchdog: number;
     let closed = false;
     const connect = () => {
       ws = new WebSocket(`${STREAMS[attempt % STREAMS.length]}/${symbol.toLowerCase()}@kline_${interval}`);
+      const socket = ws;
+      const resetWatchdog = () => {
+        window.clearTimeout(watchdog);
+        watchdog = window.setTimeout(() => socket.close(), STREAM_TIMEOUT_MS);
+      };
+      resetWatchdog();
       ws.onmessage = (e) => {
         attempt = 0;
+        resetWatchdog();
         const k = JSON.parse(e.data).k;
         tickHandler.current?.({ openTime: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c });
         try {
@@ -159,7 +168,9 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
           // Ignore updates older than the last bar, which can arrive right after a refresh.
         }
       };
+      ws.onerror = () => socket.close();
       ws.onclose = () => {
+        window.clearTimeout(watchdog);
         if (closed) return;
         attempt++;
         timer = window.setTimeout(connect, Math.min(30_000, 2_000 * attempt));
@@ -169,6 +180,7 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
     return () => {
       closed = true;
       window.clearTimeout(timer);
+      window.clearTimeout(watchdog);
       ws.close();
     };
   }, [symbol, interval]);
