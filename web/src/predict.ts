@@ -30,6 +30,60 @@ export type Prediction = { index: number; openTime: number; pUp: number; confide
 
 export const INTERVAL_MS: Record<string, number> = { "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isPositiveInteger = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value > 0;
+const isNonNegativeInteger = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
+const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
+
+function isTree(value: unknown): value is Tree {
+  if (!isRecord(value)) return false;
+  const { feature, threshold, left, right, value: values, leaf, count } = value;
+  if (!isArray(feature) || !isArray(threshold) || !isArray(left) || !isArray(right) ||
+    !isArray(values) || !isArray(leaf) || !isArray(count)) return false;
+  const size = feature.length;
+  if (size === 0 || [threshold, left, right, values, leaf, count].some((array) => array.length !== size)) return false;
+  if (!threshold.every(isFiniteNumber) || !values.every(isFiniteNumber) || !count.every((n: unknown) => isFiniteNumber(n) && n >= 0)) return false;
+  if (!leaf.every((n: unknown) => typeof n === "boolean")) return false;
+  if (!feature.every((n: unknown, i: number) => leaf[i] || isNonNegativeInteger(n)) ||
+    !left.every((n: unknown, i: number) => leaf[i] || (isNonNegativeInteger(n) && n < size)) ||
+    !right.every((n: unknown, i: number) => leaf[i] || (isNonNegativeInteger(n) && n < size))) return false;
+
+  const visiting = new Set<number>();
+  const visited = new Set<number>();
+  const isAcyclic = (node: number): boolean => {
+    if (leaf[node] || visited.has(node)) return true;
+    if (visiting.has(node)) return false;
+    visiting.add(node);
+    const leftNode = left[node];
+    const rightNode = right[node];
+    const valid = isNonNegativeInteger(leftNode) && isNonNegativeInteger(rightNode) &&
+      leftNode !== rightNode && isAcyclic(leftNode) && isAcyclic(rightNode);
+    visiting.delete(node);
+    visited.add(node);
+    return valid;
+  };
+  return isAcyclic(0);
+}
+
+function isModel(value: unknown, interval: string): value is Model {
+  if (!isRecord(value) || value.interval !== interval || !Object.hasOwn(INTERVAL_MS, interval)) return false;
+  if (![value.horizon, value.lags, value.candle_lags, value.vol_window, value.confidence_window].every(isPositiveInteger)) return false;
+  if (!isFiniteNumber(value.confident_share) || value.confident_share <= 0 || value.confident_share >= 1) return false;
+  if (typeof value.trained_through !== "string" || !Number.isFinite(Date.parse(value.trained_through))) return false;
+  if (!isFiniteNumber(value.baseline) || !isRecord(value.tested) || typeof value.tested.period !== "string") return false;
+  const tested = value.tested;
+  if (![tested.coverage, tested.confident_accuracy, tested.confident_ci95, tested.low_confidence_accuracy,
+    tested.low_confidence_ci95, tested.baseline_accuracy].every((n) => isFiniteNumber(n) && n >= 0 && n <= 1)) return false;
+  if (!Array.isArray(value.trees) || value.trees.length === 0 || !value.trees.every(isTree)) return false;
+  return value.pool_index === undefined || isNonNegativeInteger(value.pool_index);
+}
+
+export function parseModel(value: unknown, interval: string): Model {
+  if (!isModel(value, interval)) throw new Error(`The ${interval} model file is invalid.`);
+  return value;
+}
+
 const mean = (w: number[]) => w.reduce((a, b) => a + b, 0) / w.length;
 
 const std = (w: number[]) => {
@@ -44,6 +98,14 @@ function rolling(values: number[], window: number, fn: (w: number[]) => number):
 /** Mirrors features() in training/train.py; the parity test keeps them in sync. */
 export function features(candles: Candle[], m: Model): { rows: number[][]; ids: number[] } {
   const step = INTERVAL_MS[m.interval];
+  if (!step) throw new Error(`Unsupported model interval: ${m.interval}`);
+  for (const [i, k] of candles.entries()) {
+    if (![k.openTime, k.open, k.high, k.low, k.close, k.volume].every(Number.isFinite) ||
+      !Number.isSafeInteger(k.openTime) || Math.min(k.open, k.high, k.low, k.close) <= 0 || k.volume < 0 ||
+      k.high < Math.max(k.open, k.close) || k.low > Math.min(k.open, k.close)) {
+      throw new Error(`Invalid candle at index ${i}.`);
+    }
+  }
   const o = candles.map((k) => k.open);
   const h = candles.map((k) => k.high);
   const l = candles.map((k) => k.low);

@@ -7,7 +7,7 @@ import Benchmark from "./Benchmark";
 import Mascot, { SplitLogo } from "./Mascot";
 import ModelUpdate from "./ModelUpdate";
 import TimeFramePicker from "./TimeFramePicker";
-import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze } from "./predict";
+import { type Candle, INTERVAL_MS, type Model, type Prediction, analyze, parseModel } from "./predict";
 
 const SYMBOL = "BTCUSDT";
 const TIME_FRAMES = [
@@ -38,7 +38,7 @@ const duration = (ms: number) => (ms < 2 * 86_400_000 ? `${Math.round(ms / 3_600
 async function load(interval: string, signal: AbortSignal): Promise<State> {
   const response = await fetch(`${import.meta.env.BASE_URL}models/${interval}.json`, { signal });
   if (!response.ok) throw new Error(`Couldn't load the ${interval} model (HTTP ${response.status}).`);
-  const model: Model = await response.json();
+  const model = parseModel(await response.json(), interval);
   const step = INTERVAL_MS[interval];
   const windowCandles = Math.ceil((TRACK_RECORD_DAYS * 86_400_000) / step);
   const candles = await fetchClosedCandles(SYMBOL, interval, model.lags + model.confidence_window + windowCandles + 1, signal);
