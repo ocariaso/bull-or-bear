@@ -1,0 +1,65 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+
+import train
+
+
+class FakeModel:
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "FakeModel":
+        return self
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        return np.tile([0.5, 0.5], (len(X), 1))
+
+
+class GateTests(unittest.TestCase):
+    def test_failed_gate_records_result_without_exporting_model(self) -> None:
+        starts = np.array(["2023-11-27", "2023-11-29", "2026-11-28"], dtype="datetime64[ns]")
+        data = {
+            "X": np.zeros((3, 2)),
+            "up": np.array([0, 1, 1]),
+            "vol": np.ones(3),
+            "prev": {1: np.zeros(3), 4: np.zeros(3)},
+            "start": starts,
+            "label_end": starts + np.timedelta64(1, "D"),
+            "clear": np.ones(3, dtype=bool),
+            "df": None,
+        }
+        metrics = {
+            "all": {
+                "model": {"acc": 0.5, "ci95": 0.1},
+                "always_up": {"acc": 0.5},
+                "train_majority": {"acc": 0.5},
+                "reversal_1": {"acc": 0.5},
+            },
+            "confident": {"coverage": 0.1, "model": {"acc": 0.5, "ci95": 0.1}, "reversal_1_biggest_moves": {"acc": 0.5}},
+            "low_confidence": {"coverage": 0.9, "model": {"acc": 0.5, "ci95": 0.1}},
+        }
+        model = FakeModel()
+
+        with tempfile.TemporaryDirectory() as temp:
+            with (
+                patch.object(train, "DATA", Path(temp)),
+                patch.object(train, "prepare", return_value=data),
+                patch.object(train, "build_model", return_value=model),
+                patch.object(train, "evaluate", return_value=metrics),
+                patch.object(train, "check_gate", return_value=["failed gate"]),
+                patch.object(train, "summary", return_value="failed"),
+                patch.object(train, "record_history") as record_history,
+                patch.object(train, "export_model") as export_model,
+                patch.object(sys, "argv", ["train.py", "--interval", "1h", "--gate", "--export"]),
+            ):
+                with self.assertRaises(SystemExit):
+                    train.main()
+
+        record_history.assert_called_once()
+        export_model.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
