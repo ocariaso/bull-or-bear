@@ -2,7 +2,7 @@ import argparse
 import hashlib
 import io
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -36,7 +36,12 @@ def fetch(url: str, dest: Path) -> bool:
     if resp.status_code == 404:
         return False
     resp.raise_for_status()
-    expected = requests.get(url + ".CHECKSUM", timeout=60).text.split()[0]
+    checksum = requests.get(url + ".CHECKSUM", timeout=60)
+    checksum.raise_for_status()
+    parts = checksum.text.split()
+    if not parts:
+        raise ValueError(f"empty checksum: {url}")
+    expected = parts[0]
     if hashlib.sha256(resp.content).hexdigest() != expected:
         raise ValueError(f"checksum mismatch: {url}")
     dest.write_bytes(resp.content)
@@ -51,7 +56,11 @@ def read_zip(path: Path) -> pd.DataFrame:
 
 
 def clean(frames: list[pd.DataFrame], interval: str) -> pd.DataFrame:
+    if not frames:
+        raise ValueError("no candle archive data was downloaded")
     df = pd.concat(frames, ignore_index=True)
+    if df.empty:
+        raise ValueError("candle archives contain no rows")
     ts = df["open_time"].astype("int64")
     # Binance switched spot timestamps from ms to µs in 2025.
     ts = ts.where(ts < 10**14, ts // 1000)
@@ -60,6 +69,13 @@ def clean(frames: list[pd.DataFrame], interval: str) -> pd.DataFrame:
         **{c: df[c].astype("float64") for c in ["open", "high", "low", "close", "volume"]},
         "num_trades": df["num_trades"].astype("int64"),
     })
+    values = df[["open", "high", "low", "close", "volume"]]
+    if values.isna().any().any() or values.isin([float("inf"), -float("inf")]).any().any():
+        raise ValueError("candles contain non-finite numeric values")
+    if (df[["open", "high", "low", "close"]] <= 0).any().any():
+        raise ValueError("candles contain non-positive prices")
+    if (df["volume"] < 0).any() or (df["num_trades"] < 0).any():
+        raise ValueError("candles contain negative volume or trade counts")
     df = df.drop_duplicates("open_time").sort_values("open_time").reset_index(drop=True)
 
     bad = (df["high"] < df[["open", "close"]].max(axis=1)) | (df["low"] > df[["open", "close"]].min(axis=1))
@@ -70,7 +86,10 @@ def clean(frames: list[pd.DataFrame], interval: str) -> pd.DataFrame:
     off_grid = df["open_time"] != df["open_time"].dt.floor(pd.Timedelta(interval))
     if off_grid.any():
         print(f"dropped {off_grid.sum()} off-grid candles")
-    return df[~off_grid].reset_index(drop=True)
+    df = df[~off_grid].reset_index(drop=True)
+    if df.empty:
+        raise ValueError("no valid on-grid candles remain")
+    return df
 
 
 def report_gaps(df: pd.DataFrame, interval: str) -> None:
@@ -94,7 +113,7 @@ def main() -> None:
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     frames = []
-    for url in archive_urls(args.symbol, args.interval, args.start, date.today()):
+    for url in archive_urls(args.symbol, args.interval, args.start, datetime.now(timezone.utc).date()):
         dest = raw_dir / url.rsplit("/", 1)[1]
         if fetch(url, dest):
             frames.append(read_zip(dest))
