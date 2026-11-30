@@ -27,6 +27,8 @@ bull-or-bear/
 ├── training/                  Python: data download, training, testing and model export
 │   ├── download.py            Binance candle archive → data/btcusdt_<interval>.parquet
 │   ├── train.py               features, model, release gate, JSON export, parity fixtures
+│   ├── test_download.py       candle data validation tests
+│   ├── test_train.py          release gate regression tests
 │   └── Dockerfile
 │
 ├── web/                       React + TypeScript + Vite single-page app
@@ -43,7 +45,7 @@ bull-or-bear/
 │
 ├── scripts/
 │   ├── start.sh / stop.sh     start or stop the app at http://localhost:5180
-│   ├── test.sh                type check plus the browser/training parity tests
+│   ├── test.sh                training tests, type check and browser/training parity tests
 │   ├── build.sh               production build into web/dist
 │   ├── preview.sh             serve the production build at http://localhost:4173
 │   ├── train.sh               download candles, retrain, gate and export (./scripts/train.sh 30m 4h)

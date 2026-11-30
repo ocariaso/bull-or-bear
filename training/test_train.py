@@ -1,6 +1,8 @@
+import io
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -54,8 +56,9 @@ class GateTests(unittest.TestCase):
                 patch.object(train, "export_model") as export_model,
                 patch.object(sys, "argv", ["train.py", "--interval", "1h", "--gate", "--export"]),
             ):
-                with self.assertRaises(SystemExit):
-                    train.main()
+                with redirect_stdout(io.StringIO()):
+                    with self.assertRaises(SystemExit):
+                        train.main()
 
         record_history.assert_called_once()
         export_model.assert_not_called()
