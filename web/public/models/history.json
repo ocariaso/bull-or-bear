@@ -1,6 +1,18 @@
 {
  "30m": [
   {
+   "data_through": "2026-10-31",
+   "passed": true,
+   "problems": [],
+   "period": "2023-10-31 to 2026-10-31",
+   "coverage": 0.0983,
+   "confident_accuracy": 0.574,
+   "confident_ci95": 0.0135,
+   "low_confidence_accuracy": 0.5185,
+   "low_confidence_ci95": 0.0046,
+   "baseline_accuracy": 0.531
+  },
+  {
    "data_through": "2026-11-28",
    "passed": true,
    "problems": [],
@@ -27,6 +39,18 @@
  ],
  "1h": [
   {
+   "data_through": "2026-10-31",
+   "passed": true,
+   "problems": [],
+   "period": "2023-10-31 to 2026-10-31",
+   "coverage": 0.0981,
+   "confident_accuracy": 0.5885,
+   "confident_ci95": 0.019,
+   "low_confidence_accuracy": 0.5229,
+   "low_confidence_ci95": 0.0065,
+   "baseline_accuracy": 0.5321
+  },
+  {
    "data_through": "2026-11-28",
    "passed": true,
    "problems": [],
@@ -52,6 +76,18 @@
   }
  ],
  "4h": [
+  {
+   "data_through": "2026-10-31",
+   "passed": true,
+   "problems": [],
+   "period": "2023-10-31 to 2026-10-31",
+   "coverage": 0.102,
+   "confident_accuracy": 0.5618,
+   "confident_ci95": 0.0375,
+   "low_confidence_accuracy": 0.5284,
+   "low_confidence_ci95": 0.0129,
+   "baseline_accuracy": 0.514
+  },
   {
    "data_through": "2026-11-28",
    "passed": true,
