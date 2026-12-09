@@ -47,6 +47,7 @@ class GateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             with (
                 patch.object(train, "DATA", Path(temp)),
+                patch.object(train, "WEB", Path(temp)),
                 patch.object(train, "prepare", return_value=data),
                 patch.object(train, "build_model", return_value=model),
                 patch.object(train, "evaluate", return_value=metrics),
@@ -62,6 +63,18 @@ class GateTests(unittest.TestCase):
 
         record_history.assert_called_once()
         export_model.assert_not_called()
+
+
+class StaleDataTests(unittest.TestCase):
+    def test_flags_data_older_than_the_live_model(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            models = Path(temp) / "public" / "models"
+            models.mkdir(parents=True)
+            (models / "1h.json").write_text('{"trained_through": "2026-11-29T23:00:00Z"}')
+            with patch.object(train, "WEB", Path(temp)):
+                self.assertIn("missing", train.older_than_live("1h", train.pd.Timestamp("2026-10-31 22:00")))
+                self.assertIsNone(train.older_than_live("1h", train.pd.Timestamp("2026-11-29 23:00")))
+                self.assertIsNone(train.older_than_live("4h", train.pd.Timestamp("2026-10-31 22:00")))
 
 
 if __name__ == "__main__":

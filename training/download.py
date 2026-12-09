@@ -14,18 +14,21 @@ COLUMNS = ["open_time", "open", "high", "low", "close", "volume", "close_time",
            "quote_volume", "num_trades", "taker_base", "taker_quote", "ignore"]
 
 
-def archive_urls(symbol: str, interval: str, start: date, today: date) -> list[str]:
-    urls = []
+def archive_urls(symbol: str, interval: str, start: date, today: date) -> list[tuple[str | None, list[str]]]:
+    """One entry per month: its monthly file (none for the current month) and its daily files as a fallback."""
+    def daily(first: date, end: date) -> list[str]:
+        days = [first + timedelta(days=i) for i in range((end - first).days)]
+        return [f"{BASE}/daily/klines/{symbol}/{interval}/{symbol}-{interval}-{d:%Y-%m-%d}.zip" for d in days]
+
+    months = []
     month = start.replace(day=1)
     this_month = today.replace(day=1)
     while month < this_month:
-        urls.append(f"{BASE}/monthly/klines/{symbol}/{interval}/{symbol}-{interval}-{month:%Y-%m}.zip")
-        month = (month + timedelta(days=32)).replace(day=1)
-    day = this_month
-    while day < today:
-        urls.append(f"{BASE}/daily/klines/{symbol}/{interval}/{symbol}-{interval}-{day:%Y-%m-%d}.zip")
-        day += timedelta(days=1)
-    return urls
+        following = (month + timedelta(days=32)).replace(day=1)
+        months.append((f"{BASE}/monthly/klines/{symbol}/{interval}/{symbol}-{interval}-{month:%Y-%m}.zip", daily(month, following)))
+        month = following
+    months.append((None, daily(this_month, today)))
+    return months
 
 
 def fetch(url: str, dest: Path) -> bool:
@@ -113,12 +116,20 @@ def main() -> None:
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     frames = []
-    for url in archive_urls(args.symbol, args.interval, args.start, datetime.now(timezone.utc).date()):
-        dest = raw_dir / url.rsplit("/", 1)[1]
-        if fetch(url, dest):
-            frames.append(read_zip(dest))
-        else:
-            print(f"not published yet: {dest.name}")
+    for monthly, daily in archive_urls(args.symbol, args.interval, args.start, datetime.now(timezone.utc).date()):
+        if monthly:
+            dest = raw_dir / monthly.rsplit("/", 1)[1]
+            if fetch(monthly, dest):
+                frames.append(read_zip(dest))
+                continue
+            # Binance publishes a month's file a few days after it ends; until then its daily files fill in.
+            print(f"not published yet: {dest.name}, using daily files")
+        for url in daily:
+            dest = raw_dir / url.rsplit("/", 1)[1]
+            if fetch(url, dest):
+                frames.append(read_zip(dest))
+            else:
+                print(f"not published yet: {dest.name}")
 
     df = clean(frames, args.interval)
     out = DATA / f"{args.symbol.lower()}_{args.interval}.parquet"

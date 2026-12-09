@@ -1,9 +1,9 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from download import COLUMNS, clean
+from download import COLUMNS, archive_urls, clean
 
 
 def candle_row(**updates: str) -> list[str]:
@@ -39,6 +39,21 @@ class CleanTests(unittest.TestCase):
         frame = pd.DataFrame([candle_row(volume="-1")], columns=COLUMNS)
         with self.assertRaisesRegex(ValueError, "negative volume"):
             clean([frame], "1h")
+
+
+class ArchiveUrlTests(unittest.TestCase):
+    def test_each_finished_month_has_daily_fallback(self) -> None:
+        months = archive_urls("BTCUSDT", "1h", date(2026, 11, 1), date(2026, 12, 3))
+        self.assertEqual(len(months), 2)
+        monthly, daily = months[0]
+        self.assertTrue(monthly.endswith("BTCUSDT-1h-2026-11.zip"))
+        self.assertEqual(len(daily), 30)
+        self.assertTrue(daily[-1].endswith("BTCUSDT-1h-2026-11-30.zip"))
+
+    def test_current_month_uses_only_finished_days(self) -> None:
+        monthly, daily = archive_urls("BTCUSDT", "1h", date(2026, 11, 1), date(2026, 12, 3))[-1]
+        self.assertIsNone(monthly)
+        self.assertEqual([url[-14:] for url in daily], ["2026-12-01.zip", "2026-12-02.zip"])
 
 
 if __name__ == "__main__":

@@ -155,6 +155,18 @@ def tested_block(m: dict, period: str) -> dict:
     }
 
 
+def older_than_live(interval: str, trained_through: pd.Timestamp) -> str | None:
+    """Explain why this data ends before the live model's, which means recent candles are missing."""
+    path = WEB / "public" / "models" / f"{interval}.json"
+    if not path.exists():
+        return None
+    live = pd.Timestamp(json.loads(path.read_text())["trained_through"].removesuffix("Z"))
+    if trained_through >= live:
+        return None
+    return (f"## {interval} model check: FAIL\nThe data ends {trained_through}, before the live model's {live}: "
+            "recent candles are missing from the download, so the live model stays.\n")
+
+
 def record_history(interval: str, data_through: pd.Timestamp, tested: dict, problems: list[str]) -> None:
     """Add this release check to the model history the app shows, one entry per data day."""
     path = WEB / "public" / "models" / "history.json"
@@ -298,6 +310,13 @@ def main() -> None:
         return np.vstack(Xs), np.concatenate(ys)
 
     up, start, label_end, vol, prev = d["up"], d["start"], d["label_end"], d["vol"], d["prev"]
+    trained_through = pd.Timestamp(label_end[d["clear"]][-1])
+    stale = older_than_live(args.interval, trained_through) if args.gate else None
+    if stale:
+        print(stale)
+        if args.summary:
+            args.summary.write_text(stale)
+        sys.exit(1)
     test_start = (pd.Timestamp(label_end[-1]) - pd.DateOffset(months=TEST_MONTHS)).normalize().to_datetime64()
 
     if args.walk_forward:
@@ -342,7 +361,7 @@ def main() -> None:
     if args.export:
         Xa, ya = training_rows()
         model = build_model(cfg["simple"]).fit(Xa, ya)
-        exported = export_model(model, args.interval, metrics["test"], period, pd.Timestamp(label_end[d["clear"]][-1]), pool_index)
+        exported = export_model(model, args.interval, metrics["test"], period, trained_through, pool_index)
         check_export(exported, model, target_X)
         (WEB / "public" / "models").mkdir(parents=True, exist_ok=True)
         (WEB / "public" / "models" / f"{args.interval}.json").write_text(json.dumps(exported, separators=(",", ":")))
