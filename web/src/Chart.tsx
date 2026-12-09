@@ -7,6 +7,7 @@ import {
   type ISeriesMarkersPluginApi,
   type SeriesMarker,
   type Time,
+  TickMarkType,
   createChart,
   createSeriesMarkers,
 } from "lightweight-charts";
@@ -22,8 +23,21 @@ const STREAMS = ["wss://data-stream.binance.vision/ws", "wss://stream.binance.co
 const VISIBLE_CANDLES = 72;
 const STREAM_TIMEOUT_MS = 15_000;
 
-// Lightweight Charts shows UTC, so shift timestamps to display the viewer's local time.
-const toTime = (ms: number) => ((ms - new Date(ms).getTimezoneOffset() * 60_000) / 1000) as Time;
+const toTime = (ms: number) => (ms / 1000) as Time;
+const toDate = (t: Time) => new Date((t as number) * 1000);
+const clock = (d: Date) => d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+// Times stay in UTC so every candle is unique across daylight-saving changes; only the labels use local time.
+const localTime = {
+  localization: { timeFormatter: (t: Time) => `${toDate(t).toLocaleDateString([], { day: "numeric", month: "short" })} ${clock(toDate(t))}` },
+  tickMarkFormatter: (t: Time, type: TickMarkType) => {
+    const d = toDate(t);
+    if (type === TickMarkType.Year) return String(d.getFullYear());
+    if (type === TickMarkType.Month) return d.toLocaleDateString([], { month: "short" });
+    if (type === TickMarkType.DayOfMonth) return String(d.getDate());
+    return clock(d);
+  },
+};
 
 const toBar = (k: Candle): CandlestickData => ({ time: toTime(k.openTime), open: k.open, high: k.high, low: k.low, close: k.close });
 
@@ -83,7 +97,8 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
       autoSize: true,
       // Let vertical swipes on phones scroll the page instead of being captured by the chart.
       handleScroll: { vertTouchDrag: false },
-      timeScale: { ...theme.chart.timeScale, timeVisible: true, secondsVisible: false },
+      localization: localTime.localization,
+      timeScale: { ...theme.chart.timeScale, timeVisible: true, secondsVisible: false, tickMarkFormatter: localTime.tickMarkFormatter },
     });
     const s = c.addSeries(CandlestickSeries, { ...theme.series, borderVisible: true });
     chart.current = c;
