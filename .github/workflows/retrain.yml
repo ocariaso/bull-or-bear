@@ -39,6 +39,9 @@ jobs:
           key: binance-archive-${{ github.run_id }}
           restore-keys: binance-archive-
 
+      - name: Run the training tests
+        run: uv run --project training python -m unittest discover -s training -p 'test_*.py'
+
       - name: Download new candles
         run: for iv in $INTERVALS; do uv run --project training python training/download.py --interval "$iv"; done
 
@@ -68,10 +71,16 @@ jobs:
             exit 0
           fi
           passed=""
+          dates=""
           for iv in $INTERVALS; do
-            case " ${{ steps.train.outputs.failed }} " in *" $iv "*) ;; *) passed="${passed:+$passed and }$iv" ;; esac
+            case " ${{ steps.train.outputs.failed }} " in
+              *" $iv "*) ;;
+              *) passed="${passed:+$passed and }$iv"; dates="$dates $(jq -r '.trained_through[:10]' "web/public/models/$iv.json")" ;;
+            esac
           done
-          through=$(jq -r '[.[][-1].data_through] | max' web/public/models/history.json)
+          # Name the oldest data any published model was trained on, so a stale model can't hide behind a newer one.
+          through=$(printf '%s\n' $dates | sort | head -1)
+          [ -n "$through" ] || through=$(jq -r '[.[][-1].data_through] | max' web/public/models/history.json)
           case "$passed" in
             "") git commit -m "Record the failed model checks on data through $through." ;;
             *" and "*) git commit -m "Retrain the $passed models on data through $through." ;;
