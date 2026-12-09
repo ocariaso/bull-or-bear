@@ -175,6 +175,7 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
         attempt = 0;
         resetWatchdog();
         const k = JSON.parse(e.data).k;
+        if (!k || ![k.t, +k.o, +k.h, +k.l, +k.c].every(Number.isFinite)) return;
         tickHandler.current?.({ openTime: k.t, open: +k.o, high: +k.h, low: +k.l, close: +k.c });
         try {
           series.current?.update({ time: toTime(k.t), open: +k.o, high: +k.h, low: +k.l, close: +k.c });
@@ -205,7 +206,7 @@ export default function Chart({ symbol, interval, candles, calls, focus, onTick,
     <div className="chart-wrap">
       <div className="chart" ref={container} />
       {hover && content && (
-        <div className="chart-tip" style={{ left: hover.x > hover.width - 230 ? hover.x - 224 : hover.x + 14, top: Math.max(hover.y - 10, 4) }}>
+        <div className="chart-tip" style={{ left: Math.max(4, Math.min(hover.x > hover.width - 230 ? hover.x - 224 : hover.x + 14, hover.width - 214)), top: Math.max(hover.y - 10, 4) }}>
           <p className="tip-title">{content.title}</p>
           {content.lines.map((line, k) => (
             <p key={k} className={line.tone === "bull" ? "bull-text" : line.tone === "bear" ? "bear-text" : line.tone === "muted" ? "muted" : ""}>

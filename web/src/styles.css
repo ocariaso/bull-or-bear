@@ -12,6 +12,10 @@
   --bear: #ff4d5e;
   --bear-deep: #b3182a;
   --star: #ffc53d;
+  /* Text versions of the accent colors; light mode darkens them so small text stays readable on white. */
+  --bull-ink: var(--bull);
+  --bear-ink: var(--bear);
+  --star-ink: var(--star);
   --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   --display: Anton, Impact, sans-serif;
   color-scheme: dark;
@@ -33,6 +37,9 @@
     --bear: #e83a4d;
     --bear-deep: #b3182a;
     --star: #e0a100;
+    --bull-ink: #0a7d61;
+    --bear-ink: #c92a3c;
+    --star-ink: #9a6f00;
     color-scheme: light;
   }
 }
@@ -75,15 +82,15 @@ dd {
 }
 
 .bull-text {
-  color: var(--bull);
+  color: var(--bull-ink);
 }
 
 .bear-text {
-  color: var(--bear);
+  color: var(--bear-ink);
 }
 
 .star {
-  color: var(--star);
+  color: var(--star-ink);
 }
 
 /* The page always fills the screen, so the footer sits at the very bottom even when content is short. */
@@ -187,7 +194,7 @@ h1 {
 .tf-button svg {
   width: 15px;
   height: 15px;
-  color: var(--bull);
+  color: var(--bull-ink);
 }
 
 .tf-button[aria-expanded="true"] {
@@ -236,7 +243,7 @@ h1 {
 }
 
 .tf-menu li[aria-selected="true"] .tf-state {
-  color: var(--bull);
+  color: var(--bull-ink);
 }
 
 .tf-menu li[aria-disabled="true"] {
@@ -290,7 +297,7 @@ footer a {
 }
 
 footer a:hover {
-  color: var(--bull);
+  color: var(--bull-ink);
 }
 
 footer svg {
@@ -661,6 +668,18 @@ h3 small {
   font: 700 19px var(--mono);
 }
 
+.num small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.disclaimer {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -710,11 +729,11 @@ h3 small {
 }
 
 .hits .ok {
-  background: var(--bull);
+  background: var(--bull-ink);
 }
 
 .hits .no {
-  background: var(--bear);
+  background: var(--bear-ink);
 }
 
 .axis {
@@ -767,7 +786,7 @@ h3 small {
   border: 1px solid var(--star);
   border-radius: 999px;
   background: none;
-  color: var(--star);
+  color: var(--star-ink);
   font: 700 11px Inter, system-ui, sans-serif;
   cursor: pointer;
 }
@@ -846,7 +865,7 @@ h3 small {
   border: 1px solid var(--star);
   border-radius: 6px;
   background: none;
-  color: var(--star);
+  color: var(--star-ink);
   font: 600 11px Inter, system-ui, sans-serif;
   cursor: pointer;
 }
@@ -923,7 +942,7 @@ thead th {
 
 .bench-link:hover {
   border-color: var(--star);
-  color: var(--star);
+  color: var(--star-ink);
 }
 
 .bench-backdrop {
@@ -1036,7 +1055,7 @@ thead th {
 
 .history-frames button.on {
   border-color: var(--star);
-  color: var(--star);
+  color: var(--star-ink);
 }
 
 .history p {
@@ -1170,7 +1189,7 @@ thead th {
 }
 
 .model-update .star {
-  color: var(--star);
+  color: var(--star-ink);
 }
 
 .model-update dl {
@@ -1196,7 +1215,7 @@ thead th {
   border: 1px solid var(--star);
   border-radius: 999px;
   background: none;
-  color: var(--star);
+  color: var(--star-ink);
   font: 700 11px Inter, system-ui, sans-serif;
   cursor: pointer;
 }

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchClosedCandles } from "./binance";
 import Chart, { type Focus, type Tick, type TipContent } from "./Chart";
 import { explain } from "./explain";
@@ -50,7 +50,9 @@ async function load(interval: string, signal: AbortSignal): Promise<State> {
   }
 
   const since = Date.now() - TRACK_RECORD_DAYS * 86_400_000;
-  const settled = predictions.filter((p) => p.openTime >= since && p.index + 1 < candles.length);
+  const settled = predictions.filter(
+    (p) => p.openTime >= since && p.index + 1 < candles.length && candles[p.index + 1].openTime === p.openTime + step,
+  );
   const history = settled
     .map((p) => {
       const move = candles[p.index + 1].close / candles[p.index].close - 1;
@@ -165,7 +167,7 @@ export default function App() {
           </div>
         )}
         {state.status === "error" && <section className="panel full error">{state.message} Retrying in a minute.</section>}
-        {state.status === "ready" && <Ready state={state} interval={timeFrame} onTick={setTick} />}
+        {state.status === "ready" && <Ready state={state} interval={state.model.interval} onTick={setTick} />}
         {state.status === "ready" && <ModelUpdate model={state.model} />}
       </div>
 
@@ -254,13 +256,31 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
     else return;
     setWhyOpen(true);
   };
+  const chartPanel = useRef<HTMLElement>(null);
+  const selectFromList = (openTime: number) => {
+    select(openTime);
+    requestAnimationFrame(() => chartPanel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
+  useEffect(() => {
+    if (!whyOpen) return;
+    const close = (e: KeyboardEvent) => e.key === "Escape" && setWhyOpen(false);
+    document.addEventListener("keydown", close);
+    return () => document.removeEventListener("keydown", close);
+  }, [whyOpen]);
   const callOpen = selected ?? currentOpen;
   const focused = reasons[focusIndex] ?? reasons[0];
   const focus = useMemo<Focus | undefined>(
     () => (focused ? { from: candles[focused.from].openTime, to: candles[focused.to].openTime, label: focused.label } : undefined),
     [focused, candles],
   );
-  const live = (x: Tally) => (x.total ? pct(x.right / x.total) : "–");
+  const live = (x: Tally) =>
+    x.total ? (
+      <>
+        {pct(x.right / x.total)} <small>{x.right}/{x.total}</small>
+      </>
+    ) : (
+      "–"
+    );
   const lastStrong = signals[0];
   const midnight = new Date().setHours(0, 0, 0, 0);
   const strongToday = signals.filter((s) => s.openTime >= midnight).length + (high ? 1 : 0);
@@ -302,6 +322,7 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               </button>
             )}
           </div>
+          <p className="disclaimer">Analysis, not financial advice. Calls can be wrong.</p>
         </section>
 
         <section className="panel score">
@@ -315,11 +336,13 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
           <div className="tiles">
             <div className="tile">
               <p className="label">Strong · tested</p>
-              <p className="num bull-text">{pct(t.confident_accuracy)}</p>
+              <p className="num bull-text">
+                {pct(t.confident_accuracy)} <small>± {pct(t.confident_ci95)}</small>
+              </p>
             </div>
             <div className="tile">
               <p className="label">Strong · {TRACK_RECORD_DAYS}d replay</p>
-              <p className="num bull-text">{live({ right, total: signals.length })}</p>
+              <p className="num">{live({ right, total: signals.length })}</p>
             </div>
             <div className="tile">
               <p className="label">Weak · tested</p>
@@ -362,14 +385,15 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
                 {hits.filter((h) => h.right).length} of {hits.length} right · <span className="star">★</span> strong
               </small>
             </h3>
-            <div className="hits">
+            <div className="hits" role="img" aria-label={`${hits.filter((h) => h.right).length} of ${hits.length} calls right in the last ${hitSpan}`}>
               {hits.map((h) => (
                 <span
                   key={h.openTime}
                   className={h.right ? "ok" : "no"}
                   title={`${day(h.openTime)} ${span(h.openTime, h.openTime + INTERVAL_MS[interval])}: ${h.up ? "Bull" : "Bear"} ${pct(h.pct)}, ${h.right ? "right" : "wrong"} (${signed(h.move)})`}
                 >
-                  {h.high ? "★" : h.right ? "✓" : "✗"}
+                  {h.high && "★"}
+                  {h.right ? "✓" : "✗"}
                 </span>
               ))}
             </div>
@@ -381,7 +405,7 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
         </section>
       </div>
 
-      <section className="panel chart-panel">
+      <section className="panel chart-panel" ref={chartPanel}>
         <h2>
           BTC/USDT · {interval} <small>prices from Binance · ▲▼ strong calls</small>
         </h2>
@@ -410,7 +434,9 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
                 <li
                   key={r.key}
                   className={k === focusIndex ? "on" : ""}
+                  tabIndex={0}
                   onMouseEnter={() => setFocusIndex(k)}
+                  onFocus={() => setFocusIndex(k)}
                   onClick={() => setFocusIndex(k)}
                 >
                   <span className={r.push > 0 ? "bull-text" : "bear-text"}>{r.push > 0 ? "▲ Bull" : "▼ Bear"}</span> {r.text}
@@ -457,8 +483,13 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
                     className={s.openTime === selected ? "picked-row" : ""}
                     tabIndex={0}
                     title={`${action} to see why`}
-                    onClick={() => select(s.openTime)}
-                    onKeyDown={(e) => e.key === "Enter" && select(s.openTime)}
+                    role="button"
+                    onClick={() => selectFromList(s.openTime)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter" && e.key !== " ") return;
+                      e.preventDefault();
+                      selectFromList(s.openTime);
+                    }}
                   >
                     <td>
                       {day(s.openTime)} {span(s.openTime, s.openTime + INTERVAL_MS[interval])}

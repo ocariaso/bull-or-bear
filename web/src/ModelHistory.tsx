@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Model } from "./predict";
 
 export type Check = Model["tested"] & {
@@ -25,23 +25,21 @@ export default function ModelHistory({ frames }: { frames: string[] }) {
   const [frame, setFrame] = useState(frames.includes("1h") ? "1h" : frames[0]);
   const [hover, setHover] = useState<number | null>(null);
   const [W, setW] = useState(600);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = box.current;
+  const [loadFailed, setLoadFailed] = useState(false);
+  const watcher = useRef<ResizeObserver>(null);
+  // A callback ref, because the chart's box only exists once a frame has checks and comes back after a frame switch.
+  const box = useCallback((el: HTMLDivElement | null) => {
+    watcher.current?.disconnect();
     if (!el) return;
-    const watch = new ResizeObserver(() =>
-      setW(Math.max(280, Math.round(el.clientWidth))),
-    );
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [history]);
+    watcher.current = new ResizeObserver(() => setW(Math.max(280, Math.round(el.clientWidth))));
+    watcher.current.observe(el);
+  }, []);
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}models/history.json`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(setHistory)
-      .catch(() => setHistory({}));
+      .catch(() => setLoadFailed(true));
   }, []);
 
   const checks = history?.[frame] ?? [];
@@ -107,7 +105,9 @@ export default function ModelHistory({ frames }: { frames: string[] }) {
         </div>
       </div>
 
-      {!history ? (
+      {loadFailed ? (
+        <p className="muted">Couldn't load the model history.</p>
+      ) : !history ? (
         <p className="muted">Loading…</p>
       ) : !checks.length ? (
         <p className="muted">No checks recorded yet.</p>

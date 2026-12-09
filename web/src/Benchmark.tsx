@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ModelHistory from "./ModelHistory";
-import type { Model } from "./predict";
+import { type Model, parseModel } from "./predict";
 
 export type BenchmarkFrame = { id: string; ready: boolean };
 
@@ -8,16 +8,19 @@ const pct = (x: number, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 
 /** Compares every time frame's tested accuracy, read from each model file. */
 export default function Benchmark({ frames, onClose }: { frames: BenchmarkFrame[]; onClose: () => void }) {
-  const [tested, setTested] = useState<Record<string, Model["tested"]>>({});
+  const [tested, setTested] = useState<Record<string, Model["tested"] | null>>({});
+  const close = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     frames
       .filter((f) => f.ready)
       .forEach((f) =>
         fetch(`${import.meta.env.BASE_URL}models/${f.id}.json`)
-          .then((r) => r.json())
-          .then((m: Model) => setTested((all) => ({ ...all, [f.id]: m.tested }))),
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then((m: unknown) => setTested((all) => ({ ...all, [f.id]: parseModel(m, f.id).tested })))
+          .catch(() => setTested((all) => ({ ...all, [f.id]: null }))),
       );
+    close.current?.focus();
     const escape = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -25,8 +28,8 @@ export default function Benchmark({ frames, onClose }: { frames: BenchmarkFrame[
 
   return (
     <div className="bench-backdrop" onClick={onClose}>
-      <section className="bench" role="dialog" aria-label="Model benchmark" onClick={(e) => e.stopPropagation()}>
-        <button className="why-close" aria-label="Close benchmark" onClick={onClose}>
+      <section className="bench" role="dialog" aria-modal="true" aria-label="Model benchmark" onClick={(e) => e.stopPropagation()}>
+        <button ref={close} className="why-close" aria-label="Close benchmark" onClick={onClose}>
           ×
         </button>
         <h2>Model benchmark</h2>
@@ -55,6 +58,16 @@ export default function Benchmark({ frames, onClose }: { frames: BenchmarkFrame[
                     <tr key={f.id} className="bench-locked">
                       <td>{f.id}</td>
                       <td colSpan={6}>Coming soon</td>
+                    </tr>
+                  );
+                }
+                if (t === null) {
+                  return (
+                    <tr key={f.id}>
+                      <td>{f.id}</td>
+                      <td colSpan={6} className="muted">
+                        Couldn't load this model.
+                      </td>
                     </tr>
                   );
                 }

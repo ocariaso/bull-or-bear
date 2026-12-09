@@ -28,6 +28,8 @@ export function explain(candles: Candle[], m: Model): Reason[] {
   const lastCandle = `${candleSpan(open(i), open(i) + step)} ${m.interval === "1h" ? "hour" : "candle"}`;
   const shapeCandle = `${candleSpan(open(i), open(i) + step)} candle`;
   const shapes = 3 * m.candle_lags;
+  // 0.5% per hour, scaled to the candle size, separates calm from active markets.
+  const calm = 0.005 * Math.sqrt(step / 3_600_000);
 
   const last = move(i - 1, i);
   const size = Math.abs(Math.log(1 + last)) / vol;
@@ -81,23 +83,24 @@ export function explain(candles: Candle[], m: Model): Reason[] {
     },
     {
       key: "shapes",
-      text: shapeText,
+      // The push covers the last few candles' shapes, so the text and highlight do too.
+      text: `${shapeText}, and the shapes of the candles before it`,
       push: sum(m.lags, m.lags + shapes - 1),
-      from: i,
+      from: i - m.candle_lags + 1,
       to: i,
-      label: "wick",
+      label: "shapes",
     },
     {
       key: "volume",
-      text: volRatio >= 1 ? `Volume ${volRatio.toFixed(1)}× normal in the ${lastCandle}` : `Quiet volume (${volRatio.toFixed(1)}× normal) in the ${lastCandle}`,
+      text: `${volRatio >= 1 ? `Volume ${volRatio.toFixed(1)}× normal` : `Quiet volume (${volRatio.toFixed(1)}× normal)`} in the ${lastCandle}, and the volume pattern before it`,
       push: sum(m.lags + shapes, m.lags + shapes + m.candle_lags - 1),
-      from: i,
+      from: i - m.candle_lags + 1,
       to: i,
       label: `vol ${volRatio.toFixed(1)}×`,
     },
     {
       key: "volatility",
-      text: `Market ${vol * 100 < 0.5 ? "calm" : vol * 100 > 1 ? "choppy" : "moderately active"} lately (typical move ${pct(Math.exp(vol) - 1)})`,
+      text: `Market ${vol < calm ? "calm" : vol > 2 * calm ? "choppy" : "moderately active"} lately (typical move ${pct(Math.exp(vol) - 1)})`,
       push: sum(m.lags + 4 * m.candle_lags, m.lags + 4 * m.candle_lags),
       from: i - m.vol_window + 1,
       to: i,
