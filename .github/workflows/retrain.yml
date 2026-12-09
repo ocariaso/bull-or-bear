@@ -105,7 +105,7 @@ jobs:
           {
             [ -n "${{ steps.train.outputs.failed }}" ] && echo "Held back: ${{ steps.train.outputs.failed }} (the live site keeps the last good model)."
             echo
-            cat "$RUNNER_TEMP"/summary-*.md 2>/dev/null
+            cat "$RUNNER_TEMP"/summary-*.md 2>/dev/null || echo "No model summaries were written; the run stopped before or during training."
             echo
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           } > "$body"

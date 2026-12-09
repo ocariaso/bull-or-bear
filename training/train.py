@@ -353,10 +353,10 @@ def main() -> None:
     print(report)
     if args.summary:
         args.summary.write_text(report)
-    if args.gate:
-        record_history(args.interval, pd.Timestamp(label_end[-1]), tested_block(metrics["test"], period), problems)
-        if problems:
-            sys.exit(1)
+    record = lambda: record_history(args.interval, pd.Timestamp(label_end[-1]), tested_block(metrics["test"], period), problems)
+    if args.gate and problems:
+        record()
+        sys.exit(1)
 
     if args.export:
         Xa, ya = training_rows()
@@ -368,6 +368,9 @@ def main() -> None:
         (WEB / "src" / f"predict.fixture.{args.interval}.json").write_text(
             json.dumps(parity_fixture(d["df"], exported), separators=(",", ":")))
         print(f"exported model trained on {len(ya)} samples through {exported['trained_through']}")
+    # A pass is recorded only once the export has worked, so history never shows a model that didn't go live.
+    if args.gate:
+        record()
 
 
 if __name__ == "__main__":
