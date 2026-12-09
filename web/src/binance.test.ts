@@ -6,6 +6,7 @@ const rows = () => {
   return [
     [now - 7_200_000, "100", "110", "90", "105", "12", now - 3_600_001],
     [now - 3_600_000, "105", "115", "95", "110", "15", now - 1],
+    [now, "110", "112", "108", "111", "3", now + 3_599_999],
   ];
 };
 
@@ -32,6 +33,15 @@ describe("fetchClosedCandles", () => {
 
     await expect(request).resolves.toEqual([{ openTime: Date.now() - 3_600_000, open: 105, high: 115, low: 95, close: 110, volume: 15 }]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops the still-forming candle even when the visitor's clock runs fast", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: RequestInfo | URL) =>
+      Promise.resolve(new Response(String(url).includes("endTime") ? "[]" : JSON.stringify(rows())))));
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000, toFake: ["Date"] });
+
+    const candles = await fetchClosedCandles("BTCUSDT", "1h", 5, new AbortController().signal);
+    expect(candles.map((c) => c.close)).toEqual([105, 110]);
   });
 
   it("does not try another host after the caller aborts", async () => {

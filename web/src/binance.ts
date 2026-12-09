@@ -36,9 +36,9 @@ export async function fetchClosedCandles(symbol: string, interval: string, count
         klines = [...batch, ...klines];
         endTime = batch[0][0] - 1;
       }
-      const now = Date.now();
+      // Binance always lists the still-forming candle last; dropping it avoids trusting the visitor's clock.
       return klines
-        .filter((k) => k[6] < now)
+        .slice(0, -1)
         .slice(-count)
         .map((k) => ({ openTime: k[0], open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] }));
     } catch (error) {
