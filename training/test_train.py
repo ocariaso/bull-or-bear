@@ -55,7 +55,7 @@ class GateTests(unittest.TestCase):
                 patch.object(train, "summary", return_value="summary"),
                 patch.object(train, "record_history") as record_history,
                 patch.object(train, "export_model") as export_model,
-                patch.object(sys, "argv", ["train.py", "--interval", "1h", "--gate", "--export"]),
+                patch.object(sys, "argv", ["train.py", "--interval", "1h", "--gate", "--export", "--record"]),
                 redirect_stdout(io.StringIO()),
             ):
                 yield record_history, export_model

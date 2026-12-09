@@ -7,9 +7,17 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 BASE = "https://data.binance.vision/data/spot"
 DATA = Path(__file__).resolve().parent.parent / "data"
+LATE_DAYS = 3
+
+# Retry brief network errors and server hiccups so one bad response doesn't fail a whole run.
+session = requests.Session()
+session.mount("https://", HTTPAdapter(max_retries=Retry(total=4, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504])))
+
 COLUMNS = ["open_time", "open", "high", "low", "close", "volume", "close_time",
            "quote_volume", "num_trades", "taker_base", "taker_quote", "ignore"]
 
@@ -35,11 +43,11 @@ def fetch(url: str, dest: Path) -> bool:
     """Download a zip and verify its SHA256, returning False if Binance hasn't published it yet."""
     if dest.exists():
         return True
-    resp = requests.get(url, timeout=60)
+    resp = session.get(url, timeout=60)
     if resp.status_code == 404:
         return False
     resp.raise_for_status()
-    checksum = requests.get(url + ".CHECKSUM", timeout=60)
+    checksum = session.get(url + ".CHECKSUM", timeout=60)
     checksum.raise_for_status()
     parts = checksum.text.split()
     if not parts:
@@ -47,7 +55,10 @@ def fetch(url: str, dest: Path) -> bool:
     expected = parts[0]
     if hashlib.sha256(resp.content).hexdigest() != expected:
         raise ValueError(f"checksum mismatch: {url}")
-    dest.write_bytes(resp.content)
+    # Write then rename, so an interrupted run never leaves a half-written zip that later runs would trust.
+    part = dest.with_suffix(".part")
+    part.write_bytes(resp.content)
+    part.replace(dest)
     return True
 
 
@@ -116,7 +127,8 @@ def main() -> None:
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     frames = []
-    for monthly, daily in archive_urls(args.symbol, args.interval, args.start, datetime.now(timezone.utc).date()):
+    today = datetime.now(timezone.utc).date()
+    for monthly, daily in archive_urls(args.symbol, args.interval, args.start, today):
         if monthly:
             dest = raw_dir / monthly.rsplit("/", 1)[1]
             if fetch(monthly, dest):
@@ -128,6 +140,8 @@ def main() -> None:
             dest = raw_dir / url.rsplit("/", 1)[1]
             if fetch(url, dest):
                 frames.append(read_zip(dest))
+            elif date.fromisoformat(dest.stem[-10:]) < today - timedelta(days=LATE_DAYS):
+                raise ValueError(f"{dest.name} is still missing after {LATE_DAYS} days; refusing to train with a gap")
             else:
                 print(f"not published yet: {dest.name}")
 

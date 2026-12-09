@@ -40,10 +40,10 @@ jobs:
           restore-keys: binance-archive-
 
       - name: Run the training tests
-        run: uv run --project training python -m unittest discover -s training -p 'test_*.py'
+        run: uv run --locked --project training python -m unittest discover -s training -p 'test_*.py'
 
       - name: Download new candles
-        run: for iv in $INTERVALS; do uv run --project training python training/download.py --interval "$iv"; done
+        run: for iv in $INTERVALS; do uv run --locked --project training python training/download.py --interval "$iv"; done
 
       # Each model is gated on its own, so a failing 4h model never holds back 1h.
       - name: Test, gate and export each model
@@ -51,7 +51,7 @@ jobs:
         run: |
           failed=""
           for iv in $INTERVALS; do
-            if ! uv run --project training python training/train.py --interval "$iv" --gate --export --summary "$RUNNER_TEMP/summary-$iv.md"; then
+            if ! uv run --locked --project training python training/train.py --interval "$iv" --gate --export --record --summary "$RUNNER_TEMP/summary-$iv.md"; then
               failed="$failed $iv"
             fi
           done
@@ -86,6 +86,8 @@ jobs:
             *" and "*) git commit -m "Retrain the $passed models on data through $through." ;;
             *) git commit -m "Retrain the $passed model on data through $through." ;;
           esac
+          # A release may have moved master during this run; replay the model commit on top of it.
+          git pull --rebase origin master
           git push origin master
           git fetch origin development
           git checkout -B development origin/development
@@ -116,3 +118,11 @@ jobs:
           else
             gh issue create --title "$title" --body-file "$body"
           fi
+
+      - name: Close the failure issue after a clean run
+        if: success() && steps.train.outputs.failed == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh issue list --state open --search 'in:title "Daily retraining failed"' --json number --jq '.[0].number')
+          [ -z "$existing" ] || gh issue close "$existing" --comment "Fixed: every model passed on run ${{ github.run_id }}."

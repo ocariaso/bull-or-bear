@@ -288,6 +288,7 @@ def main() -> None:
     parser.add_argument("--walk-forward", action="store_true", help="Report yearly walk-forward results before the test period.")
     parser.add_argument("--export", action="store_true", help="Retrain on all data and export the model and a parity fixture as JSON.")
     parser.add_argument("--gate", action="store_true", help="Exit with an error, without exporting, if the model misses the release bar.")
+    parser.add_argument("--record", action="store_true", help="Add this gate check to the app's model history (the nightly job does this).")
     parser.add_argument("--summary", type=Path, help="Write a Markdown summary of the test to this file.")
     args = parser.parse_args()
 
@@ -353,7 +354,10 @@ def main() -> None:
     print(report)
     if args.summary:
         args.summary.write_text(report)
-    record = lambda: record_history(args.interval, pd.Timestamp(label_end[-1]), tested_block(metrics["test"], period), problems)
+    def record() -> None:
+        if args.record:
+            record_history(args.interval, pd.Timestamp(label_end[-1]), tested_block(metrics["test"], period), problems)
+
     if args.gate and problems:
         record()
         sys.exit(1)
