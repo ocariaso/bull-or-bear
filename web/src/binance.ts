@@ -17,7 +17,7 @@ async function getKlines(host: string, symbol: string, interval: string, limit: 
   try {
     const res = await fetch(`${host}/api/v3/klines?${params}`, { signal: controller.signal });
     if (!res.ok) throw new Error(`${host} returned ${res.status}`);
-    return res.json();
+    return await res.json();
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", abort);
