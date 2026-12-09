@@ -73,19 +73,36 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let timer: number;
+    let due = Infinity;
+    let busy = false;
     const controller = new AbortController();
-    const run = () =>
+    const schedule = (at: number) => {
+      due = at;
+      timer = window.setTimeout(run, Math.max(at - Date.now(), 0));
+    };
+    const run = () => {
+      busy = true;
       load(timeFrame, controller.signal)
         .then((s) => {
           if (cancelled) return;
           setState(s);
-          if (s.status === "ready") timer = window.setTimeout(run, Math.max(s.nextClose - Date.now(), 0) + REFRESH_DELAY_MS);
+          if (s.status === "ready") schedule(s.nextClose + REFRESH_DELAY_MS);
         })
         .catch((e: Error) => {
           if (cancelled) return;
           setState({ status: "error", message: e.message });
-          timer = window.setTimeout(run, 60_000);
-        });
+          schedule(Date.now() + 60_000);
+        })
+        .finally(() => (busy = false));
+    };
+    // Timers can fire late after the laptop sleeps or the tab is hidden, so catch up when the page is seen again.
+    const wake = () => {
+      if (document.visibilityState !== "visible" || busy || Date.now() < due) return;
+      window.clearTimeout(timer);
+      run();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
     setState({ status: "loading" });
     setTick(null);
     run();
@@ -93,6 +110,8 @@ export default function App() {
       cancelled = true;
       controller.abort();
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
     };
   }, [timeFrame]);
 
@@ -299,7 +318,7 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               <p className="num bull-text">{pct(t.confident_accuracy)}</p>
             </div>
             <div className="tile">
-              <p className="label">Strong · {TRACK_RECORD_DAYS}d</p>
+              <p className="label">Strong · {TRACK_RECORD_DAYS}d replay</p>
               <p className="num bull-text">{live({ right, total: signals.length })}</p>
             </div>
             <div className="tile">
@@ -307,10 +326,13 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
               <p className="num">{pct(t.low_confidence_accuracy)}</p>
             </div>
             <div className="tile">
-              <p className="label">Weak · {TRACK_RECORD_DAYS}d</p>
+              <p className="label">Weak · {TRACK_RECORD_DAYS}d replay</p>
               <p className="num">{live(low)}</p>
             </div>
           </div>
+          <p className="note fine">
+            Replays run today's model over recent candles it also learned from, so they can look better than the tested numbers.
+          </p>
           <dl className="facts">
             <dt>Latest strong</dt>
             <dd>
@@ -412,7 +434,7 @@ const Ready = memo(function Ready({ state, interval, onTick }: ReadyProps) {
         <h2>
           Past calls{" "}
           <small>
-            <span className="star">★</span> strong · {signals.length} of {history.length}
+            <span className="star">★</span> strong · {signals.length} of {history.length} · replayed by today's model
           </small>
         </h2>
         {history.length === 0 ? (
