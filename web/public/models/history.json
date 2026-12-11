@@ -71,6 +71,18 @@
    "low_confidence_accuracy": 0.5194,
    "low_confidence_ci95": 0.0046,
    "baseline_accuracy": 0.5294
+  },
+  {
+   "data_through": "2026-12-10",
+   "passed": true,
+   "problems": [],
+   "period": "2023-12-10 to 2026-12-10",
+   "coverage": 0.0984,
+   "confident_accuracy": 0.5799,
+   "confident_ci95": 0.0134,
+   "low_confidence_accuracy": 0.5192,
+   "low_confidence_ci95": 0.0046,
+   "baseline_accuracy": 0.5296
   }
  ],
  "1h": [
@@ -145,6 +157,18 @@
    "low_confidence_accuracy": 0.5235,
    "low_confidence_ci95": 0.0065,
    "baseline_accuracy": 0.5328
+  },
+  {
+   "data_through": "2026-12-10",
+   "passed": true,
+   "problems": [],
+   "period": "2023-12-10 to 2026-12-10",
+   "coverage": 0.0989,
+   "confident_accuracy": 0.572,
+   "confident_ci95": 0.019,
+   "low_confidence_accuracy": 0.5226,
+   "low_confidence_ci95": 0.0065,
+   "baseline_accuracy": 0.5332
   }
  ],
  "4h": [
@@ -195,6 +219,18 @@
    "low_confidence_accuracy": 0.5254,
    "low_confidence_ci95": 0.0129,
    "baseline_accuracy": 0.5235
+  },
+  {
+   "data_through": "2026-12-10",
+   "passed": true,
+   "problems": [],
+   "period": "2023-12-10 to 2026-12-10",
+   "coverage": 0.1023,
+   "confident_accuracy": 0.5795,
+   "confident_ci95": 0.0373,
+   "low_confidence_accuracy": 0.5246,
+   "low_confidence_ci95": 0.0129,
+   "baseline_accuracy": 0.5236
   }
  ]
 }
